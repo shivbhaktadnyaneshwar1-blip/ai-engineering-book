@@ -7,6 +7,7 @@ import { discoverBookParts } from './scripts/lib/book-parts.mjs';
 const { owner, repo } = site.github;
 const repoSlug = repo;
 const githubPagesBase = `/${repoSlug}/`;
+/** Set only on GitHub Actions. Hostinger/custom domain: leave unset (base `/`). */
 const isGithubPages = process.env.ASTRO_BASE_PATH === 'github-pages';
 
 const bookPartSidebarItems = discoverBookParts().map((part) => ({
