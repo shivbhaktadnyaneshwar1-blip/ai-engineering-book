@@ -18,7 +18,7 @@ Edit the book at `src/content/docs/part-0/foundations.md`.
 1. Create repo [`ai-engineering-book`](https://github.com/new) on GitHub (empty, no README) under **shivbhaktadnyaneshwar1-blip**.
 2. Push `main`:
    `git remote add origin git@github.com:shivbhaktadnyaneshwar1-blip/ai-engineering-book.git && git push -u origin main`
-3. Enable **Pages → GitHub Actions** (see `src/content/docs/meta/how-publishing-works.md`).
+3. Enable **Pages → GitHub Actions** (see `docs/AUTHOR.md`).
 
 Every push to `main` redeploys the site.
 
@@ -29,7 +29,7 @@ npm run version:snapshot -- --tag v0.2.0 --summary "describe changes" --git-tag
 git add -A && git commit -m "Snapshot v0.2.0" && git push && git push origin v0.2.0
 ```
 
-Details: [How publishing works](src/content/docs/meta/how-publishing-works.md) on the site.
+Details: `docs/AUTHOR.md` (not shown to readers on the site).
 
 ## Structure
 
@@ -37,6 +37,6 @@ Details: [How publishing works](src/content/docs/meta/how-publishing-works.md) o
 | --- | --- |
 | `src/content/docs/` | Live chapters (Markdown) |
 | `archive/snapshots/` | Frozen copies per `v*` tag |
-| `src/data/versions.json` | Manifest for version history page |
+| `CHANGELOG.md` + `archive/snapshots/` | Author edition backups (not on the public site) |
 | `CHANGELOG.md` | Human-readable release notes |
 | `.github/workflows/deploy.yml` | CI → GitHub Pages |

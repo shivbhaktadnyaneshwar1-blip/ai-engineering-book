@@ -40,10 +40,6 @@ export default defineConfig({
 				...(bookPartSidebarItems.length
 					? [{ label: 'Book', items: bookPartSidebarItems }]
 					: []),
-				{
-					label: 'Publishing',
-					items: [{ autogenerate: { directory: 'meta' } }],
-				},
 			],
 		}),
 	],

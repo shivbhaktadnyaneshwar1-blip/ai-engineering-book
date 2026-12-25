@@ -1,39 +1,26 @@
-# Hostinger deploy (GitHub → Astro static site)
+# Hostinger deploy
 
-Your log showed **Node.js 22** and `npm install` dying with **`Exit handler never called!`**. That is a [known npm + Node 22 bug](https://github.com/npm/cli/issues/8974) on some Linux builders — not your book content.
-
-## Fix in hPanel (required)
-
-Open the Node.js / GitHub deployment app for this site:
+**Astro 7 needs Node ≥ 22.12.** Use **Node 24** (or 22) in hPanel — not Node 20.
 
 | Setting | Value |
 | --- | --- |
-| **Node.js version** | **20** (LTS) — **not 22** |
-| **Application type** | Astro |
+| **Node.js** | **24** |
+| **Framework** | Astro |
 | **Build command** | `npm run build` |
-| **Output directory** | `dist` |
-| **Package manager** | npm |
-| **Mode** | static / publish (empty entry file) |
+| **Output** | `dist` |
+| **Mode** | static / publish |
+| **`ASTRO_BASE_PATH`** | do **not** set (only for GitHub Pages) |
 
-Repo pins Node 20 via `engines` in `package.json`, `.nvmrc`, and `.node-version`.
+## If `npm install` fails with `Exit handler never called!`
 
-Redeploy after switching to Node 20.
+Try **Node 24** first (newer npm). If it still fails and hPanel allows a custom build step:
 
-## Environment variables
+```bash
+npm install -g npm@latest && npm install && npm run build
+```
 
-| Host | Set |
-| --- | --- |
-| **GitHub Pages** | `ASTRO_BASE_PATH=github-pages` (in Actions workflow only) |
-| **Hostinger** (custom domain or `*.hostingersite.com`) | Leave **unset** — site builds with `base: /` |
+Or build locally (`npm run build`) and upload `dist/` only.
 
-Do not copy the GitHub Pages base path to Hostinger unless the site lives in a subfolder.
+## GitHub Pages
 
-## If install still fails on Hostinger
-
-1. **Build on GitHub, upload `dist/` only** — enable GitHub Actions workflow, download artifact, or use GitHub Pages for free hosting (already configured in `scripts/github-pages-deploy.yml`).
-2. **Locally:** `npm run build` then upload the `dist/` folder via Hostinger File Manager (static hosting, no server build).
-3. **Memory:** In hPanel, if you can set env vars, try `NODE_OPTIONS=--max-old-space-size=2048` for the build step.
-
-## Why GitHub Pages is simpler
-
-Build runs on GitHub runners (Node 22 in workflow works there). Hostinger shared builders are stricter — Node 20 avoids the npm crash.
+See `scripts/github-pages-deploy.yml` — builds with Node 22+ on GitHub runners.
