@@ -2,11 +2,17 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import site from './site.config.json';
+import { discoverBookParts } from './scripts/lib/book-parts.mjs';
 
 const { owner, repo } = site.github;
 const repoSlug = repo;
 const githubPagesBase = `/${repoSlug}/`;
 const isGithubPages = process.env.ASTRO_BASE_PATH === 'github-pages';
+
+const bookPartSidebarItems = discoverBookParts().map((part) => ({
+	label: part.title,
+	slug: part.slug,
+}));
 
 // https://astro.build/config
 export default defineConfig({
@@ -30,17 +36,12 @@ export default defineConfig({
 			customCss: ['./src/styles/custom.css'],
 			sidebar: [
 				{ label: 'Start here', slug: 'index' },
-				{
-					label: 'Part 0 — Foundations',
-					items: [{ label: 'Full part', slug: 'part-0/foundations' }],
-				},
+				...(bookPartSidebarItems.length
+					? [{ label: 'Book', items: bookPartSidebarItems }]
+					: []),
 				{
 					label: 'Publishing',
-					items: [
-						{ label: 'Roadmap', slug: 'meta/roadmap' },
-						{ label: 'Version history', slug: 'meta/version-history' },
-						{ label: 'How this site works', slug: 'meta/how-publishing-works' },
-					],
+					items: [{ autogenerate: { directory: 'meta' } }],
 				},
 			],
 		}),

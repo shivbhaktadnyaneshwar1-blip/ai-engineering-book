@@ -3,10 +3,10 @@ title: Applied AI Engineering
 description: A slow, practical book on RAG, MCP, agentic systems, and evaluation.
 template: splash
 hero:
-  tagline: Foundations first — then RAG, MCP, agents, and eval sets in depth.
+  tagline: Add a part by dropping markdown in src/content/docs/part-N/ — sidebar and cards update themselves.
   actions:
-    - text: Read Part 0 — Foundations
-      link: /part-0/foundations/
+    - text: Jump to parts
+      link: '#parts'
       icon: open-book
       variant: primary
     - text: Version history
@@ -15,21 +15,8 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import BookPartCards from '../../components/BookPartCards.astro';
 
-## What this is
+Engineering notes turned into a **book-style site**: one idea at a time, small examples, and “pause and check yourself” boxes.
 
-Engineering notes turned into a **book-style site**: one idea at a time, small examples, and “pause and check yourself” boxes. Part 0 is live; later parts (RAG, MCP, agentic AI, evaluation) will land here as you write them.
-
-<CardGrid>
-	<Card title="Part 0 — Foundations" icon="rocket">
-		LLMs, tokens, context window, embeddings, cosine similarity, and the glossary.
-		[Start reading](/part-0/foundations/)
-	</Card>
-	<Card title="Free hosting" icon="setting">
-		This repo builds with **GitHub Actions** and publishes to **GitHub Pages** (no paid host required).
-	</Card>
-	<Card title="Old versions" icon="document">
-		Each release is snapshotted under `archive/` and browsable on the site. See [version history](/meta/version-history/).
-	</Card>
-</CardGrid>
+<BookPartCards />

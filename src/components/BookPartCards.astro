@@ -1,0 +1,28 @@
+---
+import { discoverBookParts } from '../../scripts/lib/book-parts.mjs';
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+const parts = [...discoverBookParts()].reverse();
+const base = import.meta.env.BASE_URL;
+const link = (slug) =>
+	`${base}${slug}/`.replace(/\/{2,}/g, '/').replace(':/', '://');
+---
+
+## Parts
+
+<div id="parts">
+<CardGrid>
+	{
+		parts.map((part) => (
+			<Card title={part.title} icon="open-book">
+				{part.description ?? ''}
+				<a href={link(part.slug)}>Start reading</a>
+			</Card>
+		))
+	}
+	<Card title="Old versions" icon="document">
+		Each release is snapshotted under `archive/` and browsable on the site.
+		<a href={`${base}meta/version-history/`}>Version history</a>
+	</Card>
+</CardGrid>
+</div>

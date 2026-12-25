@@ -20,7 +20,7 @@ No server bill. HTTPS and deploy are free on GitHub Pages for public repos.
 | Task | Command |
 | --- | --- |
 | Preview site | `npm run dev` → open `http://localhost:4321` |
-| Edit Part 0 | `src/content/docs/part-0/foundations.md` |
+| Edit a part | `src/content/docs/part-N/*.md` (sidebar auto-updates) |
 | Production build | `npm run build` |
 
 This repo is configured for **`shivbhaktadnyaneshwar1-blip`** in `site.config.json`. Pages URL: `https://shivbhaktadnyaneshwar1-blip.github.io/ai-engineering-book/`.

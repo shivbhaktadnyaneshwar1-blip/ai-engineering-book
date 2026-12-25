@@ -7,7 +7,7 @@
  *   npm run version:snapshot -- --tag v0.2.0 --summary "Part 1 draft"
  *   npm run version:snapshot -- --tag v0.2.0 --summary "..." --git-tag
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
@@ -53,10 +53,11 @@ if (existsSync(destArchive)) {
 /** Browsable snapshot: chapter folders only (no meta/MDX that imports repo paths). */
 function copyChapterSnapshot(src, dest) {
 	mkdirSync(dest, { recursive: true });
-	for (const name of ['part-0']) {
-		const from = join(src, name);
-		if (!existsSync(from)) continue;
-		cpSync(from, join(dest, name), { recursive: true });
+	const partDirs = readdirSync(src, { withFileTypes: true })
+		.filter((d) => d.isDirectory() && /^part-\d+/.test(d.name))
+		.map((d) => d.name);
+	for (const name of partDirs) {
+		cpSync(join(src, name), join(dest, name), { recursive: true });
 	}
 }
 
