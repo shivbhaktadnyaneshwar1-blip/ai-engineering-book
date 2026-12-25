@@ -339,5 +339,3 @@ Here is the whole foundation in one connected story, so the pieces feel like one
 > You type a question. A **tokenizer** chops it into **tokens** and turns them into numbers. The **LLM** predicts a reply one token at a time, but only from what fits on its **context-window** desk. It knows nothing private, so we first convert your question into an **embedding** and use **cosine similarity** to find the stored passages with the nearest meaning, then put those on the desk (that is RAG). If the model needs to act, it writes a structured **tool call**, and our code, not the model, performs it.
 
 If this paragraph makes sense, you are ready for Part 1. If any phrase in it is fuzzy, go back to the chapter for that word before continuing.
-
-*Co-authored with AI from Glean · gen:0747d153ccc247ce848248c239294780.1 · 2026-12-25T11:47:47Z*
