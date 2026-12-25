@@ -5,8 +5,6 @@ sidebar:
   order: 1
 ---
 
-# Part 0 — Foundations
-
 *A note before we begin.* This part is slow on purpose. Every later chapter stands on these ideas, so we take one idea at a time, look at it from a few angles, and work through a small example by hand before we move on. If you ever feel a word was used without being explained, that is a mistake in the book, not in you.
 
 ---

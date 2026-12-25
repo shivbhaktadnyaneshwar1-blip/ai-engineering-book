@@ -1,11 +1,9 @@
 ---
 title: Part 2 — Tools & MCP
-description: MCP host, client, server, JSON-RPC, transports, auth, injection defenses, and reliable tool design.
+description: A common plug for connecting models to tools — host, client, server, JSON-RPC, transports, auth, and reliable tool design.
 sidebar:
   order: 1
 ---
-
-# Part 2 — MCP: A Common Plug for Connecting Models to Tools
 
 *This part uses ideas from Part 0 (tool calls, JSON, schema, API, JWT, OAuth, scope, audience, idempotent, stateless/stateful) and Part 1 (RAG). We re-explain each when it appears.*
 

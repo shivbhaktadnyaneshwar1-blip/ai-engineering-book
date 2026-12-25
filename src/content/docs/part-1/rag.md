@@ -1,11 +1,9 @@
 ---
 title: Part 1 — RAG
-description: Ingestion, chunking, hybrid search, re-ranking, freshness, and measuring whether RAG works.
+description: Giving the model an open book — ingestion, chunking, hybrid search, re-ranking, freshness, and measuring whether RAG works.
 sidebar:
   order: 1
 ---
-
-# Part 1 — RAG: Giving the Model an Open Book
 
 *This part assumes you have read Part 0. We will use these words: token, tokenizer, embedding, vector, cosine similarity, context window. If any feels fuzzy, revisit its chapter first.*
 

@@ -23,6 +23,8 @@ No server bill. HTTPS and deploy are free on GitHub Pages for public repos.
 | Edit a part | `src/content/docs/part-N/*.md` (sidebar auto-updates) |
 | Production build | `npm run build` |
 
+When you paste a part from Glean, put the name in frontmatter `title` only — **do not** add `# Part N …` in the body (Starlight already renders the title once).
+
 This repo is configured for **`shivbhaktadnyaneshwar1-blip`** in `site.config.json`. Pages URL: `https://shivbhaktadnyaneshwar1-blip.github.io/ai-engineering-book/`.
 
 ## Keeping previous versions (on purpose)
