@@ -16,7 +16,8 @@ npm run build  # production
 ## Deploy
 
 - **GitHub Pages:** `README.md`, `PUSH.md`, `scripts/github-pages-deploy.yml`
-- **Hostinger:** `docs/HOSTINGER.md` (use Node **20** in hPanel)
+- **Hostinger:** `docs/HOSTINGER.md`
+- **Cloudflare Pages:** `docs/CLOUDFLARE_PAGES.md` — **no** `npx wrangler deploy` (static `dist/` only)
 
 ## Snapshots (optional, for you — not a reader page)
 

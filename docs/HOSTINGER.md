@@ -2,6 +2,8 @@
 
 **Astro 7 needs Node ≥ 22.12.** Use **Node 24** (or 22) in hPanel — not Node 20.
 
+This repo’s `.npmrc` forces **`registry.npmjs.org`** so Hostinger never tries Avalara Artifactory (your laptop’s global `~/.npmrc` must not leak into `package-lock.json`).
+
 | Setting | Value |
 | --- | --- |
 | **Node.js** | **24** |
