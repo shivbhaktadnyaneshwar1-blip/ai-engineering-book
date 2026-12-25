@@ -9,7 +9,7 @@ sidebar:
 | --- | --- | --- |
 | 0 | Foundations | **Published** (auto in sidebar) |
 | 1 | RAG | **Published** (auto in sidebar) |
-| 2 | Tools & MCP | Planned — add `part-2/*.md` when ready |
+| 2 | Tools & MCP | **Published** (auto in sidebar) |
 | 3 | Agentic AI | Planned |
 | 6 | Evaluation sets | Planned |
 | 7 | Guardrails | Planned |
