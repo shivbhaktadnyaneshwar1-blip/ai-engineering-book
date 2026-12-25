@@ -1,0 +1,9 @@
+# Static Starlight/Astro output — assets only (no Worker `main`, no @astrojs/cloudflare).
+# Stops `wrangler deploy` from running auto-config (`astro add cloudflare`) on CI.
+# Cloudflare Workers Builds: build `npm run build`, deploy `npx wrangler deploy`.
+name = "ai-engineering-book"
+compatibility_date = "2025-12-01"
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"

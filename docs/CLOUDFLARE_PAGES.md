@@ -1,28 +1,39 @@
-# Cloudflare Pages (static book — no Wrangler Worker)
+# Cloudflare (static book)
 
-Your log shows **`npm run build` succeeded**, then failed on:
+Your log often shows **`npm run build` succeeded**, then failure on **`npx wrangler deploy`** with `satteri-wasm32-wasi`. That is **Workers Builds**, not classic **Pages**.
 
-```text
-Executing user deploy command: npx wrangler deploy
-```
+## Why `deploy command: true` does not help
 
-That command is for **Cloudflare Workers**, not a static Starlight site. Wrangler then runs `astro add cloudflare`, changes the config, and the **second** build breaks (`satteri-wasm32-wasi`).
+| Deploy command | What happens |
+| --- | --- |
+| `npx wrangler deploy` (default) | If **`wrangler.toml` is missing** on the branch CI builds, Wrangler **auto-config** runs `astro add cloudflare` → **second** build → `satteri` error. |
+| `true` | Deploy step does **nothing** — **`dist/` is never uploaded**. You may still **Retry** an old failed deployment and see the **same timestamp** / old log. |
 
-This repo is **static only** (`output: "static"`, folder `dist/`). No Worker, no KV, no `wrangler deploy`.
+**Fix for Workers Builds:** keep deploy as **`npx wrangler deploy`** and commit **`wrangler.toml`** in this repo (static assets only, no adapter).
 
-## Fix in Cloudflare dashboard
+## Workers Builds (Git → Worker `ai-engineering-book`)
 
-**Workers & Pages → your project → Settings → Builds & deployments**
+**Workers & Pages → project → Settings → Build**
+
+| Field | Value |
+| --- | --- |
+| **Build command** | `npm run build` |
+| **Deploy command** | `npx wrangler deploy` |
+| **Root directory** | `/` |
+
+Push `wrangler.toml` from this repo, then run a **new** deployment (new commit or **Create deployment**). Do not only **Retry** the old `19:06:08` run.
+
+Do **not** set `ASTRO_BASE_PATH` on a custom `workers.dev` / your domain (site uses `base: '/'`).
+
+## Classic Cloudflare Pages (alternative)
+
+**Create → Pages → Connect Git** (type must be **Pages**, not Workers import).
 
 | Field | Value |
 | --- | --- |
 | **Build command** | `npm run build` |
 | **Build output directory** | `dist` |
-| **Deploy command** | **leave empty / delete** — do **not** use `npx wrangler deploy` |
-
-Save and **Retry deployment**.
-
-Use **Pages** connected to GitHub, not a standalone Worker named `ai-engineering-book`.
+| **Deploy command** | **empty** (Pages has no Wrangler deploy step) |
 
 ## If Wrangler modified your repo on the server
 
