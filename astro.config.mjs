@@ -23,10 +23,7 @@ export default defineConfig({
 		starlight({
 			title: site.title,
 			description: site.description,
-			editLink: {
-				baseUrl: `https://github.com/${owner}/${repo}/edit/main/`,
-			},
-			lastUpdated: true,
+			lastUpdated: false,
 			social: [
 				{
 					icon: 'github',
