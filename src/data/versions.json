@@ -1,0 +1,12 @@
+{
+  "current": "v0.1.0",
+  "snapshots": [
+    {
+      "tag": "v0.1.0",
+      "slug": "v0-1-0",
+      "date": "2025-12-25",
+      "summary": "Part 0 — Foundations (initial publish)",
+      "docsPath": "part-0/foundations"
+    }
+  ]
+}

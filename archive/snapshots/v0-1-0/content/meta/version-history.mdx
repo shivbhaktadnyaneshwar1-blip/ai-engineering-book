@@ -1,0 +1,31 @@
+---
+title: Version history
+description: Published snapshots of the book — current edition vs archived copies.
+sidebar:
+  order: 1
+---
+
+import versions from '../../../data/versions.json';
+
+**Current edition:** `{versions.current}` (always under **Part 0** / later parts in the sidebar).
+
+When you publish a milestone, run `npm run version:snapshot` so readers can still open older text. Snapshots also live in the repo at `archive/snapshots/<tag>/`.
+
+| Tag | Date | Summary | Read |
+| --- | --- | --- | --- |
+{versions.snapshots.map((s) => (
+	<tr key={s.tag}>
+		<td><code>{s.tag}</code></td>
+		<td>{s.date}</td>
+		<td>{s.summary}</td>
+		<td>
+			{s.tag === versions.current ? (
+				<a href={`/part-0/foundations/`}>Current Part 0</a>
+			) : (
+				<a href={`/versions/${s.tag}/part-0/foundations/`}>Snapshot</a>
+			)}
+		</td>
+	</tr>
+))}
+
+Git also keeps every edit: use **History** on GitHub or `git log` on `src/content/docs/`.
