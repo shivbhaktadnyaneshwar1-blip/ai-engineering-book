@@ -509,5 +509,3 @@ A single agent with many tools and long instructions tends to degrade as it grow
 > 4. What does a lease protect against?
 > 5. Give two triggers for human approval that do not depend on the model's own confidence.
 > 6. When can a saga not help, and what do you do instead?
-
-*Co-authored with AI from Glean · gen:739ff24ed80149fea0b657af33c9ebde.3 · 2026-12-25T17:33:25Z*
