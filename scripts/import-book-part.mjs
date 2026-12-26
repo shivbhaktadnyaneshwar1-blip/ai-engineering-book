@@ -28,6 +28,7 @@ if (body.startsWith('---\n')) {
 }
 
 body = body.replace(/^# Part \d+ —[^\n]*\n\n/, '');
+body = body.replace(/<!-- -->/g, '');
 body = body.replace(/\n\*Co-authored with AI from Glean[^\n]*\s*$/m, '').trimEnd() + '\n';
 
 const titleMatch = readFileSync(sourcePath, 'utf8').match(/^# (Part \d+ —[^\n]+)/m);
