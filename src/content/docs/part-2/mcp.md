@@ -593,9 +593,418 @@ The current revision also hardened the sign-in and authorisation side of MCP. Th
 
 **2. The issuer is checked.** When a client signs a user in through an OAuth flow, it receives a short-lived **authorization code** that it then exchanges for a token. A known attack, called a **mix-up attack**, tricks a client into sending that code to the *wrong* authorization server. To defend against it, the authorization server includes an `iss` (issuer) value in its response, as defined in a standard called RFC 9207, and the MCP client **must verify** that it matches the server it expected **before** exchanging the code. *Picture: checking the name on the envelope before handing over the key.*
 
-**3. Client registration is moving to metadata documents.** To use an authorization server, a client needs a **client identifier**. The older approach, **Dynamic Client Registration (DCR)**, had each client register itself with each server. It is now **deprecated** in favour of **Client ID Metadata Documents (CIMD)**: the client publishes a small document at a web address, that address serves as its identifier, and the authorization server fetches the document to learn about the client. In addition, a client's credentials are **bound to the authorization server that issued them** and must not be reused with a different one.
+**3. Client registration is moving to metadata documents.** To use an authorization server, a client needs a **client identifier**. The older approach, **Dynamic Client Registration (DCR)**, had each client register itself with each server. It is now **deprecated** in favour of **Client ID Metadata Documents (CIMD)**: the client publishes a small document at a web address, that address serves as its identifier, and the authorization server fetches the document to learn about the client. In addition, a client's credentials are **bound to the authorization server that issued them** and must not be reused with a different one. The section that follows explains exactly how this works.
 
 The revision also introduces a formal way to add optional capabilities, called **extensions**. Enterprise-focused authorization arrangements are among those being developed as extensions. As with everything in this part, confirm the details in the specification version you target.
+
+### Client registration in detail: Client ID Metadata Documents (CIMD)
+
+#### The problem registration solves
+
+Before an authorization server (the system that signs users in and issues tokens) will talk to an application, it must know **which application is asking** and **where it is allowed to send the user back afterwards**. In OAuth the application is called the **client**. It has a **client identifier** (`client_id`), and it has one or more **redirect URIs**, which are the only addresses to which the server will send the sign-in result.
+
+Why does the server care? Suppose an attacker starts a sign-in with a redirect address the attacker controls. If the server accepted any address, the one-time **authorization code** produced by the sign-in would be delivered to the attacker. So the server needs a trustworthy record of the legitimate redirect addresses for each client.
+
+#### The old approach: Dynamic Client Registration (DCR)
+
+With DCR, the client **registers itself at every authorization server it wants to use**, by calling a registration endpoint and receiving a `client_id` back.
+
+
+| Pain point                                                                               | Why it hurts MCP                                                                                   |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| One registration **per authorization server**                                            | An MCP client may connect to hundreds of different servers, each with its own authorization server |
+| The server **stores** a new record for every registration                                | Open registration endpoints get flooded with junk clients and need clean-up                        |
+| Credentials are **bound to the issuer** that created them and cannot be reused elsewhere | If an MCP server later changes its authorization server, the client must register again            |
+| The record says nothing the server can re-check later                                    | Stale or abandoned registrations pile up                                                           |
+
+
+The current revision marks DCR as **deprecated** and recommends CIMD for new implementations. DCR remains in the specification as a fallback for servers that do not support CIMD.
+
+#### The idea behind CIMD
+
+A **Client ID Metadata Document** turns the question around. Instead of the client telling each server about itself through a registration call, **the client publishes one small JSON file at a web address it controls, and uses that address as its `client_id`.** Whenever any authorization server meets that address, it **downloads the file itself** and reads the facts it needs.
+
+Two familiar comparisons:
+
+* **A business card on your own website.** Instead of filling in a form at each hotel's front desk, you publish one card at a public address. Any hotel can look it up when you arrive.
+* **A well-known file served from a domain.** Other web standards also use "a file hosted on a domain you control" as proof that the domain's owner stands behind its contents. The domain acts as the identity.
+
+Because the identifier is a web address and not a value issued by one particular server, it is **portable**. The same `client_id` works at every authorization server that supports CIMD, and nothing has to be re-registered when an MCP server changes its authorization server.
+
+#### What the document looks like
+
+The client developer hosts a file such as this at, for example, `https://app.example.com/oauth/client-metadata.json`:
+
+```json
+{
+  "client_id": "https://app.example.com/oauth/client-metadata.json",
+  "client_name": "Example MCP Client",
+  "client_uri": "https://app.example.com",
+  "redirect_uris": ["http://127.0.0.1:8090/callback", "https://app.example.com/cb"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}
+```
+
+Field by field:
+
+* **`client_id`** must be **exactly the same text as the URL the file is served from.** This is the key identity check, explained below.
+* **`client_name`** is the human-readable name shown on the consent screen.
+* **`redirect_uris`** lists every address the server may send the user back to. The server will accept **only** these.
+* **`grant_types`** and **`response_types`** say which OAuth flows the client uses (here the standard "authorization code" flow, with refresh tokens).
+* **`token_endpoint_auth_method: "none"`** declares a **public client**, meaning an application that cannot keep a secret (a desktop app, a browser app). Public clients are protected by a different mechanism, **PKCE**, described later.
+
+The MCP specification requires at least `client_id`, `client_name` and `redirect_uris`.
+
+**Rules for the URL itself** (from the IETF draft that defines CIMD): it must use `https`, must contain a path (a bare `https://example.com/` is not allowed), must not contain a username or password, must not contain `.` or `..` path parts, must not contain a fragment, and should not contain a query string. URL shorteners are unsuitable because they work by redirecting, and servers must not follow redirects here.
+
+#### The complete flow, step by step
+
+There are five parties: the **user**, the **MCP client**, the **MCP server** (which holds the tools), the **authorization server**, and the **client's website**, which hosts the document.
+
+```
+Step 0 (once, ahead of time)
+   Client developer publishes the JSON file at https://app.example.com/oauth/client-metadata.json
+
+Step 1  Client calls the MCP server without a token
+        MCP server answers 401 and points to its Protected Resource Metadata,
+        which names its authorization server.
+
+Step 2  Client reads the authorization server's metadata.
+        It finds:   "client_id_metadata_document_supported": true
+        Client therefore decides to use its URL as client_id.
+        (Priority order: pre-registered credentials, then CIMD, then DCR, then ask the user.)
+
+Step 3  Client sends the user's browser to the authorization endpoint with:
+        client_id=https://app.example.com/oauth/client-metadata.json
+        redirect_uri, a PKCE code_challenge, state, and the resource being accessed.
+
+Step 4  AUTHORIZATION SERVER: "this client_id is a URL I have never seen."
+        It fetches the document and runs the validation checks (next section).
+
+Step 5  Authorization server shows a consent screen: client name, the client's host name,
+        the redirect host name, and the permissions requested.
+
+Step 6  User approves. Server redirects the browser to the redirect URI with a one-time code.
+
+Step 7  Client exchanges the code at the token endpoint, proving possession with the PKCE verifier.
+        Server issues an access token for the MCP server (audience-restricted, as in this chapter).
+```
+
+**PKCE** (Proof Key for Code Exchange) deserves a short explanation, since public clients depend on it. The client invents a random secret (the *verifier*) and sends only a **fingerprint** of it (the *challenge*) in step 3. In step 7 it reveals the verifier. The server hashes it and compares. An attacker who intercepted only the code in step 6 cannot complete the exchange, because the attacker never knew the verifier. *Picture: a coat-check ticket where you show a hash of your secret in advance, then prove it at pickup.*
+
+#### What the authorization server checks in step 4
+
+The server never trusts the document just because it downloaded it. It runs a pipeline, and any failure stops the process:
+
+1. **Is the `client_id` a legal Client Identifier URL?** Check the shape rules above (https, has a path, and so on).
+2. **Can it be fetched safely?** The server must refuse to download from addresses that point at internal infrastructure (see the SSRF box below), must **not follow redirects**, must accept only **HTTP 200**, and should read **no more than about 5 kilobytes**.
+3. **Does the document claim the same identity as the URL?** The document's `client_id` must equal the URL used to fetch it, using plain character-by-character comparison. Without this, an attacker could host a file that copies another client's `client_id` and borrow its reputation.
+4. **Are the required fields present, and is the file free of shared secrets?** A file that is published for anyone to read cannot hold a secret, so fields such as `client_secret` are forbidden. Private keys must never appear. Only *public* keys, for example through a `jwks_uri`, are allowed.
+5. **Do the OAuth flows overlap?** The server intersects the client's `grant_types` and `response_types` with what it supports. An empty overlap means rejection.
+6. **Does the `redirect_uri` in the request exactly match one listed in the document?** This is the check that stops the stolen-code attack described earlier. Here the document itself **is** the registration.
+
+Only after all six checks does the server show the consent screen.
+
+> **SSRF, explained.** *Server-Side Request Forgery* means tricking a server into making a request on the attacker's behalf. In CIMD the server downloads a URL that an **unknown party chose**. A malicious client could submit a URL whose name resolves to an internal address (for example `10.0.0.5`, an internal admin service, or the cloud metadata service) and so make the authorization server probe its own private network. The defence is to **resolve the name, check the resulting address, and refuse special-use addresses** (private, loopback, link-local and similar), and to apply the same rule to any further URLs in the document such as `jwks_uri` or `logo_uri`.
+
+#### A working simulation
+
+The following program implements the six checks plus caching and SSRF protection. The "web" is simulated in memory, so no real network is used and the hosts are invented. Real output:
+
+```
+[1 Happy path (first time)]
+   ACCEPT: 1 URL shape ok; 2 fetched (200, small, not redirected, public IP); 3 client_id in document == URL; 4 required fields present, no secrets; 5 grant/response types overlap with the server; 6 redirect_uri exactly matches a listed one. Consent screen shows: 'Example MCP Client' from app.example.com, redirecting to app.example.com
+
+[2 Same client again (cache)]
+   ACCEPT: 1 URL shape ok; 2 served from cache (no network call); 3 ... 6 redirect_uri exactly matches a listed one. Consent screen shows: 'Example MCP Client' from app.example.com, redirecting to app.example.com
+
+[3 Localhost redirect]
+   ACCEPT: ... 6 redirect_uri exactly matches a listed one [WARN: localhost redirect, show extra warning]. Consent screen shows: 'Example MCP Client' from app.example.com, redirecting to 127.0.0.1
+
+[4 Attacker redirect URI]
+   REJECT at step 6 (redirect URI): https://attacker.example/steal is not listed in the document
+
+[5 URL has no path]
+   REJECT at step 1 (URL shape): URL has no path (needs e.g. /oauth/client-metadata.json)
+
+[6 Doc claims another client's id]
+   REJECT at step 3 (identity): document says client_id='https://app.example.com/oauth/client-metadata.json', but was fetched from 'https://evil.example.net/me.json'
+
+[7 Doc contains client_secret]
+   REJECT at step 4 (no shared secrets): document contains client_secret fields
+
+[8 Host resolves to private IP]
+   REJECT at step 2 (SSRF guard): https://internal.example.org/c.json resolves to a non-public (special-use) address 10.0.0.5; never fetched
+
+[9 Server answers 301 redirect]
+   REJECT at step 2 (fetch): got HTTP 301 redirect; redirects must not be followed
+
+[10 Oversized document]
+   REJECT at step 2 (size): document larger than 5120 bytes
+
+[11 URL not found (404)]
+   REJECT at step 2 (fetch): HTTP 404, only 200 is accepted
+```
+
+Reading the output:
+
+* **Cases 1 and 2.** The first request downloads the document. The second is answered from the **cache**, with no network call, so repeat sign-ins are fast and do not repeatedly contact the client's website.
+* **Case 3.** A localhost redirect is allowed, since desktop clients often listen on a local port, but it earns an **extra warning** (see the trust section below).
+* **Case 4.** An attacker presents a legitimate `client_id` together with their own redirect address. The exact-match rule stops it.
+* **Cases 6 and 7.** Identity mismatch and a secret in a public file are both caught after the download.
+* **Cases 8 to 11.** Internal addresses, redirects, oversized files and missing files are all refused **before** any content is trusted.
+
+This is a teaching model. Production servers must additionally cover details the simulation omits, such as resolving the host name and **pinning the connection to the checked address** (so the address cannot change between check and fetch), timeouts, TLS validation, the loopback port exception for native apps, and fetching other referenced URLs safely.
+
+#### Caching, re-fetching and failures
+
+* **Cache successes.** The server should honour HTTP cache headers such as `Cache-Control`, and may impose its own minimum and maximum lifetimes (the simulation clamps the lifetime between five minutes and one day).
+* **Never cache errors or invalid documents.** Otherwise an attacker, or a brief outage, could poison the cache.
+* **Re-fetch periodically,** because the owner may change redirect addresses or keys.
+* **Transient and terminal failures differ.** A network timeout is *transient*, so previously cached valid metadata should stay in use. A malformed document or an identity mismatch is *terminal*, and an identity mismatch should immediately invalidate that client's outstanding refresh tokens.
+* **On failure, the server must not redirect the user's browser back to the client.** It shows the error itself, since the redirect address is not yet trusted.
+* **Privacy side effect.** Each fetch tells the client's website that someone is trying to sign in somewhere. Caching reduces this leakage.
+
+#### What CIMD does and does not prove
+
+This part is easy to misunderstand, so it deserves care.
+
+**What it proves:** the party that controls the domain `app.example.com` published this metadata, and the redirect addresses listed are the ones that party wants used. Because the document is fetched over HTTPS from that domain, an attacker cannot easily alter it.
+
+**What it does not prove:**
+
+* That the software is **trustworthy**. Anyone can host a document on any domain they own and name the client "Trusted Corporate Assistant". The name is just text.
+* That the **person at the keyboard** is using the genuine application. The specification explicitly notes that CIMD alone cannot prevent **localhost impersonation**. An attacker can use a *legitimate* client's URL as `client_id`, listen on a local port, list that port as the redirect, and capture the code if the user approves. This is why the document's redirect list matters and why servers need extra safeguards.
+
+So an authorization server should add **trust policy** on top. The specification suggests, for example:
+
+* show the client's **host name** and the **redirect host name** prominently on the consent screen, so a user can notice an unexpected domain;
+* show **extra warnings** for localhost-only redirects;
+* keep an **allowlist** of trusted domains for sensitive servers, accept **any** HTTPS client for open servers, or apply **reputation checks** and domain-age restrictions in between;
+* optionally require **stronger client authentication** (a confidential client can authenticate using a signed assertion with `private_key_jwt`, with its public keys published in the document's `jwks_uri`).
+
+#### Can an attacker still create unlimited clients? Yes, and this is what actually changes
+
+A natural objection to CIMD is that it does not limit the number of clients. That objection is correct. Nothing in the mechanism stops one person from publishing thousands of documents (for example `https://evil.example/c/1.json`, `/c/2.json` and so on) and presenting each as a separate client. CIMD makes client identities **cheap to create**, just as DCR did. It is therefore **not** an anti-abuse mechanism by itself.
+
+What CIMD changes is **where the cost lands and what the server can base decisions on**:
+
+
+| Question                                                  | DCR                                                    | CIMD                                                                                                                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Can an attacker create unlimited client identities?       | Yes, one API call each                                 | Yes, one hosted URL each                                                                                                                                  |
+| Does the server **store** a record per client?            | **Yes.** Records accumulate and need clean-up          | **No.** Only a cache that expires and can be size-limited                                                                                                 |
+| Does the server **issue credentials** to unknown parties? | Yes                                                    | No                                                                                                                                                        |
+| Is the client name verified in any way?                   | No. It is free text                                    | The **name is still free text**, but the **identifier is tied to a domain** whose control the publisher had to demonstrate by serving the file over HTTPS |
+| Can the server apply policy by **who** is asking?         | Hard. There is no stable identity to build a policy on | **Easier.** Policy can be written per domain, such as "allow `app.example.com`"                                                                           |
+| New cost for the server                                   | Storage and clean-up                                   | **An outbound request per unseen URL**, which can be abused to make the server send traffic                                                               |
+
+
+The last row is the new risk. Because the server downloads whatever URL it is given, an attacker who presents 1,000 new URLs can cause 1,000 outbound requests. Left unprotected, this becomes a **denial-of-service and amplification path**, in addition to the SSRF risk described earlier.
+
+#### A flood simulation
+
+The program below simulates an attacker presenting 1,000 client URLs, all on one domain. It compares a DCR server with three CIMD configurations. Real output:
+
+```
+DCR : attacker made 1000 registration calls -> server now STORES 1000 records
+CIMD: open policy, no limits                         outbound fetches=1000  refused={'policy': 0, 'quota': 0}  cache size=100
+CIMD: open policy + 20 fetches per domain            outbound fetches=20    refused={'policy': 0, 'quota': 980}  cache size=20
+CIMD: allowlist (attacker domain not on it)          outbound fetches=0     refused={'policy': 1000, 'quota': 0}  cache size=0
+      legitimate client on the allowlist still works -> fetched
+```
+
+Reading the output:
+
+* **DCR** ends up storing all 1,000 records.
+* **CIMD with no limits** stores nothing permanent (the cache is capped at 100 entries) but makes **1,000 outbound requests**. Storage is solved, and request abuse is not.
+* **CIMD with a per-domain fetch quota** stops after 20 fetches and refuses the other 980 before any request leaves the server. Quotas should be keyed by **domain**, not by full URL, because the attacker varies only the path.
+* **CIMD with an allowlist** never contacts the attacker's domain at all, while the legitimate client still works.
+
+#### Controls an authorization server should combine
+
+1. **Domain-level trust policy.** The MCP specification lists the options: an **allowlist** of trusted domains for protected servers, **accepting any HTTPS client** for open servers, **reputation checks** for unknown domains, and restrictions such as **domain age**.
+2. **Rate limits and quotas** on fetches, counted per domain and per source, with a cap on how many fetches run at once and short timeouts.
+3. **A bounded cache** for successful documents. Error responses and invalid documents must not be cached, so protection against repeated bad URLs has to come from the rate limits above.
+4. **Pre-registered identifier URLs.** The draft explicitly allows a server to register chosen Client Identifier URLs ahead of time and fetch their documents at that moment, which keeps the namespacing benefits without fetching unknown URLs at request time.
+5. **Safe fetching** (the SSRF checks, size limit and no-redirect rule from earlier in this section).
+6. **A strong consent step.** Showing the client's host name and the redirect host name prominently helps users notice an unexpected domain.
+
+#### Why unlimited clients are less dangerous than they sound
+
+A client identity alone **grants nothing**. To obtain data, the client must still:
+
+* send a real user through the **consent screen**, where that user approves specific permissions (scopes),
+* receive a token that is **restricted to one resource** and short-lived (earlier in this chapter), and
+* pass the MCP server's and backend's **own authorisation checks** on every call.
+
+So the harm from a flood of fake clients is mostly **resource consumption and phishing attempts**, not direct data access. This is why the protection against *a convincing fake client tricking a user* lies in domain trust policy and consent design, and why the protection against *volume* lies in quotas and allowlists.
+
+#### Does CIMD make denial-of-service attacks possible, and how are they stopped?
+
+CIMD adds **one new kind** of attack surface. It does not create the others, and it cannot be made attack-proof. The goal is to **bound** the damage and make attacks expensive. It helps to separate two different problems.
+
+**1. Inbound flood (not new).** An attacker sends enormous numbers of requests to the authorization endpoint. Every public endpoint faces this, including login pages and DCR registration endpoints. CIMD does not change it. The defences are the usual network-level ones: a content delivery network or web application firewall, rate limits at the gateway, and limits on automatic scaling so that a flood does not become an enormous bill.
+
+**2. Outbound fetch abuse (new).** Each unseen `client_id` URL makes the authorization server **send a request**. An attacker can exploit this in three ways:
+
+* **Resource exhaustion.** The server holds a connection open while waiting for the attacker's slow website. Thousands of such waits use up threads, sockets and memory.
+* **Reflection.** The attacker presents many URLs that all point at a **victim's** website. The authorization server then sends traffic to the victim, so it becomes an unwilling source of attack traffic.
+* **Internal probing (SSRF),** covered earlier in this section.
+
+#### Defence in layers, cheapest check first
+
+The order matters. Each layer should stop most of the remaining bad traffic **before** the next, more expensive layer runs.
+
+```
+Layer 0  Edge protection        CDN / firewall / gateway rate limits on /authorize and /token
+Layer 1  Shape check            Is the client_id a legal URL?                      (string check, no network)
+Layer 2  Policy decision        Allowlist, blocklist, reputation, domain age       (local data, no network)
+Layer 3  Quotas                 Per domain, per source address, per user session,
+                                and a global cap on simultaneous fetches            (counters, no network)
+Layer 4  Safe fetch             Short timeout, 5 KB limit, no redirects,
+                                address check, connection pinned to the checked address
+Layer 5  Cache                  Keep successful documents for a bounded time
+Layer 6  Monitoring             Alert on spikes; a circuit breaker stops fetching a domain
+                                whose failures rise sharply
+```
+
+Why each layer exists:
+
+* **Layers 1 to 3** cost only a string comparison or a counter lookup, yet they remove the majority of hostile requests. The earlier simulation showed this: with a per-domain quota, 980 of 1,000 requests were refused without any outbound traffic, and with an allowlist, none left the server.
+* **Quotas count by domain, not by full URL,** because an attacker varies only the path. Counting per domain also protects a **victim domain from reflection**, since the server will send it only a handful of requests per period.
+* **A global cap on simultaneous fetches and a short timeout** limit the resource-exhaustion case. A slow website can then tie up only a few slots, and only briefly.
+* **The circuit breaker is needed because failed fetches cannot be cached.** The standard says error responses must not be cached, so the same bad URL would otherwise be fetched again and again. Blocklists maintained by policy, quotas and a circuit breaker fill that gap. *(This is design advice. Confirm it is compatible with the draft version you implement.)*
+* **Monitoring** turns an attack into an alert. Track the number of fetches per minute, the fraction that fail, the slowest fetches and the busiest domains.
+
+#### The strongest defence for a company: do not fetch unknown URLs at all
+
+Inside an organisation the set of MCP clients is usually **small and known** (a few editors, desktop assistants and internal tools). An authorization server can therefore use a **closed policy**:
+
+* accept CIMD only from an **allowlist of domains**, or
+* **pre-register** specific Client Identifier URLs ahead of time, so the document is fetched when an administrator adds it and never at sign-in time.
+
+Under a closed policy the outbound-fetch problem almost disappears: unknown domains are refused at Layer 2 and generate **no** traffic. This is the typical choice for **internal** servers. Open acceptance, with quotas and monitoring as the main protection, suits public servers that must serve unknown clients.
+
+**What stays true:** a large enough inbound flood needs network-level protection. CIMD neither adds to that protection nor removes the need for it.
+
+> **Pause and check yourself.** 11. Name the two kinds of flood relevant to a CIMD server and say which is new. *(An inbound flood of requests, which is not new, and outbound fetch abuse caused by unseen URLs, which is new.)* 12. What is reflection in this setting? *(An attacker makes the server send requests to a victim's website by presenting many URLs on the victim's domain.)* 13. Why are the early layers (shape check, policy, quotas) placed before the fetch? *(They are cheap and remove most hostile traffic before any expensive network work is done.)* 14. Why is a circuit breaker useful when errors cannot be cached? *(It stops repeated fetching of a domain whose failures spike, which caching cannot do.)* 15. Why does a closed allowlist largely remove the problem for internal servers? *(Unknown domains are refused before any fetch, so they cause no outbound traffic.)*
+
+#### What the MCP server itself must do when CIMD is introduced
+
+This question is easy to get wrong, so it starts with the roles. Three parties are involved:
+
+* the **MCP client**, which publishes the document and uses the URL as its `client_id`,
+* the **authorization server**, which fetches and validates the document, and
+* the **MCP server**, which holds the tools and is called the **resource server** in OAuth terms.
+
+**Registration is a conversation between the client and the authorization server only.** The MCP server is not part of it. In most organisations the authorization server is **one central identity service that sits outside every MCP server** and serves all of them. This arrangement has a real advantage for CIMD: the decision about whether to accept CIMD clients, and under what policy, is made **once, in one place**. There is one allowlist, one set of quotas, one consent screen and one place to monitor, instead of every MCP server implementing its own.
+
+#### The MCP server's duties, before and after
+
+
+| Responsibility                                                                                        | Changes with CIMD?                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publish **Protected Resource Metadata** that names the organisation's authorization server            | **No.** The metadata still points at the same central server                                                                                                                                          |
+| Answer an unauthenticated call with `401` and a `WWW-Authenticate` header pointing to that metadata   | **No** (often done by a gateway in front of the server)                                                                                                                                               |
+| **Validate every token:** signature, issuer, expiry, scopes, and that the **audience is this server** | **No**                                                                                                                                                                                                |
+| Exchange the token for a narrower one before calling downstream systems (Chapter 2.7)                 | **No**                                                                                                                                                                                                |
+| Authorise each action in the backend                                                                  | **No**                                                                                                                                                                                                |
+| **Record who called** (audit logging)                                                                 | **Small change.** The client identifier in the token may now be a **long URL** rather than a short random string. Store it as an opaque text field with enough length                                 |
+| Make any **per-client decisions** (for example "only this client may call this tool")                 | **Small change.** Compare the URL by exact string equality, and remember that its trustworthiness is only as good as the authorization server's trust policy                                          |
+| **Fetch the client's document**                                                                       | **Never.** That is the authorization server's job. An MCP server that fetched `client_id` URLs would create the same SSRF and flood risks that the authorization server already has to defend against |
+
+
+In short, **for the MCP server almost nothing changes.** A server that already publishes correct metadata and validates tokens correctly keeps working unchanged, whether the client obtained its identifier through pre-registration, DCR or CIMD.
+
+#### Where the real work lands: the identity server
+
+The team that runs the central identity server must:
+
+1. **Enable CIMD** and advertise `"client_id_metadata_document_supported": true` in its metadata.
+2. Build the **safe fetcher** (address checks, 5 KB limit, no redirects, timeouts).
+3. Choose a **trust policy**: allowlist, pre-registered URLs, reputation checks or open acceptance.
+4. Add **quotas, rate limits, monitoring and a circuit breaker** (the layers above).
+5. Show the **client's host name and redirect host name** on the consent screen.
+6. Define the **redirect-URI rules** (for example, how loopback addresses with changing ports are handled).
+7. Decide which **claims** to include in tokens (such as the client identifier) and keep issuing tokens whose audience is the resource server.
+8. Provide **administration tools** to review, block and revoke clients.
+
+Some authorization products already offer an administrator switch that controls whether self-registered clients, DCR and CIMD alike, may sign in at all. That kind of control is a useful part of a closed policy.
+
+#### If the identity server does not support CIMD
+
+Clients follow a **priority order**: pre-registered credentials first, then CIMD if the server advertises it, then DCR if the server offers a registration endpoint, and finally asking the user to type in a client identifier. If the identity server advertises neither CIMD nor DCR, many clients cannot connect on their own. The options are:
+
+
+| Option                                              | What it means                                                                                                                                     | Trade-off                                                                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Keep DCR for now**                                | Stay on the deprecated path. It remains in the specification for at least twelve months after the 2026-07-28 revision                             | A temporary measure. Plan the move                                                                                                                   |
+| **Pre-register chosen clients**                     | An administrator creates each approved client ahead of time                                                                                       | Manual effort, but very controlled                                                                                                                   |
+| **Upgrade or enable CIMD on the identity product**  | The proper long-term answer                                                                                                                       | Product support varies. Check the exact behaviour                                                                                                    |
+| **Put an authorization gateway or broker in front** | The broker accepts CIMD (for example only from trusted hosts) and sends the user to the real identity server using one pre-registered application | The identity server then sees **one application for all clients**, so audit logs show the broker, and the broker must show per-client consent itself |
+
+
+Product behaviour differs and changes quickly. As of the sources reviewed for this edition, one major identity product accepted a CIMD client only after an administrator registered its URL (so unknown clients cannot register themselves), and another offered CIMD only as a public preview. Verify the current state for the product in use.
+
+#### A rollout checklist
+
+1. Confirm the identity server's metadata, and whether it advertises CIMD support.
+2. Pick the trust policy first (closed allowlist for internal use).
+3. Add fetch quotas, timeouts and monitoring **before** switching CIMD on.
+4. Keep DCR or pre-registration available during the transition.
+5. Check every MCP server's token validation, audience handling and audit logging, including long client identifiers.
+6. Test each real client in use (editors, command-line tools, desktop assistants), because client behaviour differs.
+7. Retire DCR only after all clients have moved and the deprecation window allows.
+
+> **Pause and check yourself.** 16. Is the MCP server involved in CIMD registration? *(No. It happens between the client and the authorization server.)* 17. Name two duties of the MCP server that do not change with CIMD. *(For example, publishing metadata that names the authorization server, and validating each token including its audience.)* 18. What small change might an MCP server need? *(Audit logs and per-client checks must handle a client identifier that is a long URL.)* 19. Why is it an advantage that one central identity server handles CIMD? *(The trust policy, quotas, consent screen and monitoring exist once, instead of in every MCP server.)* 20. Why must an MCP server never fetch the `client_id` URL itself? *(It would take on the same SSRF and flood risks that belong to the authorization server.)* 21. What are the options when the identity server supports neither CIMD nor DCR? *(Pre-register clients, enable or upgrade CIMD, or put a gateway or broker in front.)*
+
+#### Comparing the three registration methods
+
+
+|                                 | Pre-registration                 | DCR (deprecated)                 | CIMD                                                |
+| ------------------------------- | -------------------------------- | -------------------------------- | --------------------------------------------------- |
+| **Who creates the `client_id`** | The authorization server's admin | The server, on request           | The client developer (it is the URL)                |
+| **Effort per server**           | Manual, once per server          | An API call per server           | None (the server fetches it)                        |
+| **Stored by the server**        | Yes                              | Yes                              | Only a cache (rebuildable)                          |
+| **Portable across servers**     | No                               | No (bound to the issuer)         | **Yes**                                             |
+| **Best for**                    | Existing, known relationships    | Servers without CIMD support     | No prior relationship, which is the common MCP case |
+| **Main risk**                   | Admin overhead                   | Registration spam, stale records | SSRF and impersonation, mitigated as above          |
+
+
+#### Practical advice
+
+**For client developers:**
+
+1. Host the document at a **stable HTTPS URL** that returns **200 directly**, with no redirects, as small JSON (well under 5 KB).
+2. Make it a **static file**. It must not be generated from request details such as headers, cookies or query values.
+3. List **every** redirect URI you will use. Remember that the server compares them exactly.
+4. Keep `client_id` in the file identical to the URL, character for character.
+5. Do not put secrets in it. Use `private_key_jwt` with a `jwks_uri` if the client must authenticate.
+
+**For authorization-server operators:**
+
+1. Advertise `"client_id_metadata_document_supported": true` in the server metadata. Some products also require you to enable this feature or list accepted domains.
+2. Build the fetch like any other **untrusted-URL fetcher**: SSRF protection, size limit, timeout, no redirects.
+3. Decide your **trust policy** deliberately (open, allowlist or reputation-based), and show host names on the consent screen.
+4. Do not treat a downloaded document as trustworthy until all six checks have passed.
+
+**Caveat on the standard.** CIMD is defined in an IETF draft that has gone through several revisions, and some requirements have tightened between them (for example, the ban on fetching special-use addresses became a strict "must" and the rule about the path became stricter). The MCP specification references the draft. Always check the version your server and clients implement.
+
+> **Pause and check yourself.**
+>
+> 1. What two things must an authorization server know about a client before it can sign users in? *(The client's identity and the redirect addresses allowed for it.)*
+> 2. In CIMD, what is the `client_id`, and where does the server learn about the client? *(The `client_id` is an HTTPS URL, and the server downloads the JSON file found there.)*
+> 3. Why must the `client_id` inside the file equal the URL it was fetched from? *(Otherwise one domain could host a file pretending to be another client.)*
+> 4. Why are `client_secret` fields forbidden in the document? *(The file is public, so any secret in it would be exposed.)*
+> 5. What attack does exact redirect-URI matching prevent? *(An attacker supplying their own address to receive the authorization code.)*
+> 6. Name three defences the server needs when fetching the document. *(For example: refusing internal addresses, not following redirects, limiting the size, and not caching errors.)*
+> 7. Why is a client's name on the consent screen not proof of trustworthiness? *(Anyone can publish a document with any name. The server should show the host names and apply a trust policy.)*
+> 8. Why is a CIMD `client_id` portable across servers while DCR credentials are not? *(It is a self-hosted URL resolved on demand, not a value issued by one particular server.)*
+> 9. Does CIMD stop an attacker from creating unlimited clients? *(No. It removes per-client storage and gives a domain to base policy on, but the server still needs allowlists or reputation policy and per-domain fetch quotas.)*
+> 10. Why should fetch quotas be counted per domain instead of per full URL? *(The attacker can vary only the path, so counting full URLs would never reach the limit.)*
 
 > **Pause and check yourself.**
 >
@@ -701,6 +1110,120 @@ A tool that takes minutes cannot keep a request open. The current revision moves
 
 This is the same **claim-ticket** idea as the Task Store of Chapter 3.6: the work gets an address, so it can outlive any single connection.
 
+### Designing long-running tools: one tool or many, and where the status lives
+
+Two design questions come up as soon as a tool runs for minutes.
+
+1. Should different long-running jobs share one tool, or should each have its own tools?
+2. If the protocol is stateless and the AI agent remembers the job's identifier, does the MCP server still need a database or a task store?
+
+#### First, a possible misreading of the Tasks extension
+
+The Tasks extension does **not** mean "put many different kinds of work into one tool". A tool still does **one kind of work**: start a report, import a file, migrate an account. What the extension adds is that **any single run of such a tool may become a task with its own handle**.
+
+So the picture is **one tool, many runs**. Each run has its own task handle, and nothing forces unrelated jobs into the same tool. Different kinds of work should stay in different tools, exactly as before.
+
+#### Two ways to expose a long-running job
+
+**Option 1: explicit tools (start, status, cancel).** The server offers an ordinary tool that **starts** the job and returns a **job identifier** immediately, plus tools to **check status** and to **cancel**. The model or the agent holds the identifier and calls the status tool when it wants an update. This is the "explicit handle" pattern of the previous section.
+
+**Option 2: the Tasks extension.** One tool definition. For a given call, the server may answer with a task handle instead of a final result, and the client then drives the standard `tasks/get`, `tasks/update` and `tasks/cancel` methods.
+
+
+|                             | Explicit tools                                                                | Tasks extension                                                                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Works with**              | Any client and any SDK                                                        | Only clients and servers that support the extension                                                                               |
+| **Tool count**              | Grows: several tools per long-running operation, unless shared (see below)    | One tool per kind of work                                                                                                         |
+| **Who does the polling**    | Usually the model, calling the status tool, which uses model turns and tokens | The client software drives it with the standard methods. Whether the host does so without involving the model depends on the host |
+| **Status vocabulary**       | Each team invents its own ("done", "complete", "finished")                    | One standard lifecycle                                                                                                            |
+| **Asking the user mid-job** | Must be designed by hand                                                      | Built in (`tasks/update`)                                                                                                         |
+| **Maturity**                | Familiar and widely used                                                      | Newer, so support varies                                                                                                          |
+
+
+Neither is wrong. Choose the extension when the clients you care about support it. Choose explicit tools when the job must work everywhere today.
+
+#### Keeping the number of tools under control
+
+A common worry is that explicit tools cause **tool overload** (Chapter 2.10): eight long-running operations at three tools each would be 24 tools. The way out is to separate two things:
+
+* **One tool per kind of work.** `start_import`, `start_report`, `start_migration` stay separate, because they take different inputs and mean different things.
+* **One shared pair for the lifecycle of all of them.** A single `get_job_status(job_id)` and a single `cancel_job(job_id)` serve every operation on that server. The identifier tells the server which job is meant.
+
+Eight operations then need **8 + 2 = 10 tools**, not 24. To make the shared status tool work, use one common status vocabulary (for example *queued, running, needs input, completed, failed, canceled*) and put each operation's specific result inside a typed `result` field.
+
+#### Who stores the status? The agent stores the handle, not the status
+
+This is the heart of the second question. The agent remembers an **identifier** such as `job-001`. It does **not** know whether the job is finished. It can only find out by asking, and the answer must come from **somewhere that actually knows**.
+
+The everyday comparison is a **parcel tracking number**. You keep the number. The courier's system holds where the parcel is. Keeping the number does not move the parcel, and the number is useless if the courier has no record.
+
+Two further practical points about the handle itself:
+
+* **The agent must store the handle safely.** If the handle lives only in the conversation text, it can be lost when old messages are trimmed to fit the model's desk (Part 0). Robust agents save such identifiers in their own **session state or task store** (Chapter 3.6), not only in the chat history.
+* **The agent is not the system of record.** If the agent crashes or the conversation ends, the job keeps running. Another session, once authorised, should be able to look the job up by its identifier.
+
+#### Can the MCP server be stateless, with no database at all?
+
+"Stateless" describes the **server process**: it keeps no memory of earlier requests. It does **not** mean that the **whole system** has no state. Somewhere, the progress of a job that runs for minutes must be recorded. Two small simulations show the difference. In the first, the MCP server is a thin front for a backend that tracks the job. In the second, the server tracks jobs in its own memory. Real output:
+
+```
+== Design 1: stateless MCP server in front of a backend that tracks the job ==
+copy-A starts the import -> handle job-001
+copy-A restarted/removed. copy-B answers status(job-001) -> {'kind': 'import', 'state': 'completed'}
+
+== Design 2: server keeps job status in its own memory ==
+copy-A starts the import -> handle mem-001; status on copy-A: {'state': 'running'}
+a different copy (copy-B) asked for mem-001 -> {'state': 'unknown'}
+copy-A restarts, then asked for mem-001 -> {'state': 'unknown'}
+```
+
+Read it carefully:
+
+* **Design 1.** Copy A starts the job and then disappears. Copy B, which never saw the job, answers the status request correctly, because the status lives in the **backend**. The MCP server was only an **adapter**.
+* **Design 2.** The status lived in copy A's memory. Copy B cannot find it, and even copy A cannot find it after a restart. The job may still be running, but nobody can tell.
+
+So whether the MCP server needs its own store depends on **where the long work really runs**:
+
+
+| Where the long work runs                                                                                                                                | Does the MCP server need its own store?                                                                       | Why                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **Another system already runs and tracks it.** For example, a product's own batch, migration or job API that returns a job id and has a status endpoint | **No.** The server is a stateless adapter: start creates the job downstream, status reads it, cancel calls it | The state already lives in that system                         |
+| **The MCP server itself starts background work** (a worker or thread of its own)                                                                        | **Yes.** It needs durable storage, such as a database, a job queue or a workflow engine                       | Otherwise a restart or a different copy loses track of the job |
+| **The work takes only seconds**                                                                                                                         | **No.** Keep the request open and return the result, or stream progress                                       | There is nothing to track afterwards                           |
+
+
+*(The same reasoning applies when using the Tasks extension: a `tasks/get` request can arrive at any server copy, so whichever copy receives it must be able to find the task's state. This is a consequence of the stateless design, not a quotation from the specification.)*
+
+#### Things needed whichever option is chosen
+
+* **Check ownership on every status and cancel call.** A job identifier is an address, not a permission. Verify that the authenticated user (and tenant) owns the job.
+* **Make starting a job idempotent.** Put an idempotency key in the start tool's arguments (Chapter 2.9 above), so that a retry after a broken stream does not launch a second import.
+* **Set an expiry and clean up.** Finished jobs and their results should not be kept forever.
+* **Poll politely.** Use growing intervals between checks, a maximum number of checks, and a clear signal when to stop. A model that polls every second for an hour wastes money.
+* **Return something useful while waiting:** progress, an estimated time, or the current step, so the agent can tell the user more than "still running".
+
+#### A short decision guide
+
+
+| Situation                                                                             | Suggestion                                                     |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| The clients that matter support the Tasks extension, and standard behaviour is wanted | Use the **Tasks extension**                                    |
+| Clients are mixed or older, or it must work everywhere now                            | **Explicit start tool plus one shared status and cancel pair** |
+| A downstream system already tracks the job                                            | **Stateless adapter**, with no database of its own             |
+| The MCP server runs the work itself                                                   | Add **durable storage** (database, queue or workflow engine)   |
+| Many long-running operations on one server                                            | **One shared lifecycle pair**, not a pair per operation        |
+| The handle matters to the user's workflow                                             | The agent also saves it in its **own session or task store**   |
+
+
+> **Pause and check yourself.**
+>
+> 1. Does the Tasks extension mean putting many kinds of work into one tool? *(No. One tool does one kind of work. The extension lets each run of it become a task with its own handle.)*
+> 2. How can eight long-running operations avoid needing twenty-four tools? *(Keep one start tool per kind of work and share one status tool and one cancel tool across all of them.)*
+> 3. What exactly does the agent remember, and what does it not know? *(It remembers the job identifier. It does not know the job's current status, which must be fetched from wherever the work is tracked.)*
+> 4. In the simulation, why did copy B answer correctly in Design 1 but not in Design 2? *(In Design 1 the status lived in a shared backend. In Design 2 it lived only in copy A's memory.)*
+> 5. When can an MCP server be fully stateless with no database of its own? *(When a downstream system already runs and tracks the job, so the server only forwards requests.)*
+> 6. Why must the agent keep the handle somewhere other than the chat text? *(Old messages can be trimmed away, and the handle would be lost.)*
+
 ### What still needs care when running many copies
 
 Stateless does not mean nothing to think about.
@@ -730,6 +1253,115 @@ Since the model chooses tools by reading their descriptions, a poorly described 
 **Keep the catalogue stable and cacheable.** The current revision asks servers to return `tools/list` in a **deterministic order**, and to attach `ttlMs` and `cacheScope`. A stable order helps clients and models reuse cached prompt prefixes (prompt caching is covered in the later part on LLMOps and cost), which lowers cost and delay. Setting a sensible time-to-live avoids needless re-fetching.
 
 **Label risk.** Mark tools as read-only or as changing data, so your platform can automatically require approval for the second kind.
+
+### How thick should an MCP server be? The adapter question
+
+A frequent design question is whether an MCP server should be a **thin adapter** in front of existing systems or something more. The short answer is that an MCP server **is** an adapter, but it should be a **well-designed** one, which is different from a thin pass-through. This section explains the difference.
+
+#### What "adapter" means
+
+In software engineering, the **Adapter pattern** places a small piece of code between two components whose interfaces do not match, so that neither has to change. A travel plug adapter is the physical version: the socket and the plug are both fine, and the adapter makes them fit.
+
+For MCP, the two mismatched sides are:
+
+* the **backend systems** (existing APIs, databases, services), which were designed for programs written by developers, and
+* the **model**, which reads descriptions in natural language, has a small desk (Part 0), calculates poorly, and cannot see inside your systems.
+
+The MCP server sits between them and **translates**.
+
+#### A spectrum of thickness
+
+
+| Style                   | What it does                                                                                                                                                      | Typical outcome                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| **Pass-through proxy**  | One tool per API endpoint, raw requests in, raw responses out                                                                                                     | Many tools, long chains of calls, huge responses                |
+| **Task-shaped adapter** | A *curated* set of tools, each matching a task the model is likely to be asked to do. Validates input, calls one or several backend operations, shapes the output | Fewer tools, fewer calls, compact answers                       |
+| **Service**             | Holds its own business rules, state and data                                                                                                                      | Becomes a new product with its own database, scaling and owners |
+
+
+The recommended place is the **middle**: a task-shaped adapter.
+
+#### Why a pure pass-through falls short: a worked comparison
+
+A small simulation uses a synthetic invoicing backend (made-up data, so only the *proportions* matter). The question is: *"What is the total unpaid amount for Acme Corp in December 2025, and which unpaid invoice is largest?"*
+
+**Design A** wraps the backend's endpoints one-to-one. **Design B** offers one tool shaped around the question. Real output:
+
+```
+Design A (thin wrappers): the model must chain calls and do the arithmetic itself
+  call 1 search_customers -> 51 characters
+  call 2 list_invoices    -> 17626 characters  (30 raw invoices, each with 10 fields)
+  total sent to the model: 17677 characters, 2 calls, sums computed by the MODEL
+
+Design B (task-shaped tool): one call, arithmetic done by code
+  call 1 summarize_unpaid -> 141 characters: {"customer": "Acme Corp", "period": "2025-12", "unpaid_count": 12, "unpaid_total": 30054.39, "largest": {"id": "inv-025", "amount": 4333.52}}
+  total sent to the model: 141 characters, 1 call, sums computed by CODE
+
+Ambiguity handling in Design B: {"error": "2 customers match 'o'. Ask the user to be more specific."}
+```
+
+What the comparison shows:
+
+1. **Size.** Design A puts about **17,600 characters** of raw records on the model's desk, most of them irrelevant fields. Design B sends **141**. That is roughly a hundred times less, which means lower cost, lower delay and less chance of burying the relevant facts.
+2. **Round trips.** Design A needs the model to chain calls (find the customer, then list invoices). Each extra call is another model turn. Design B answers in one.
+3. **Arithmetic.** In Design A the model must filter the invoices, add up twelve amounts and find the largest. Language models are unreliable at this. In Design B, **ordinary code does the arithmetic**, which is exact and repeatable.
+4. **Error messages.** Design B turns an ambiguous lookup into a message the model can act on ("ask the user to be more specific"), instead of silently picking one.
+
+These are the four jobs a good adapter does: **shrink, combine, compute exactly, and explain failures.**
+
+#### What belongs in the adapter, and what does not
+
+
+| Belongs in the MCP adapter                                                                                      | Belongs elsewhere                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Presentation for the model:** tool names, descriptions, input schemas                                         | **Business rules** (how tax is calculated, who may file). These live in the domain service so that every client, AI or not, gets the same behaviour |
+| **Input validation** against strict schemas                                                                     | **Authorisation decisions.** The backend must enforce them itself (see below)                                                                       |
+| **Combining a few calls** into one task-level call                                                              | **Long-lived state and workflows.** These belong to a database or a workflow engine (Chapter 2.9)                                                   |
+| **Shaping the output:** trimming fields, summarising, paging, masking personal data before it reaches the model | **Reasoning and judgement,** which belong to the model and the agent                                                                                |
+| **Translating errors** into messages the model can use                                                          | **Orchestration across domains,** which belongs to the orchestrator (Part 5)                                                                        |
+| **Token exchange and narrow credentials** for the backend call (Chapter 2.7)                                    |                                                                                                                                                     |
+| **Logging, rate limiting and audit hooks**                                                                      |                                                                                                                                                     |
+
+
+#### Four tests for deciding where something goes
+
+1. **"Would a non-AI client need this too?"** If a normal web application would also need this rule, it belongs in the **backend service**, not in MCP. Putting it in MCP means every other client would either lack it or have a second copy.
+2. **"Is this about how the model sees and uses the capability?"** Descriptions, output size, error wording and task-shaped grouping are model-facing concerns. They belong in MCP.
+3. **"Does it need memory between calls?"** Then it needs durable storage and an owner. That is a service, not an adapter (Chapter 2.9).
+4. **"If this check were skipped, would harm result?"** Then it must also exist in the backend. An adapter can be bypassed, misconfigured or compromised, so **security checks in the adapter alone are not enough**. The adapter should pass a narrow, user-specific token, and the backend should still authorise each request. Checking entitlements in the adapter before the call is a useful *additional* layer, not a replacement.
+
+#### Risks of the two extremes
+
+**Too thin (pass-through):**
+
+* Tool overload: 200 endpoints become 200 tools (Chapter 2.10 above).
+* Long call chains, and poor accuracy when the model must glue them together.
+* Oversized responses that flood the desk.
+* The model sees internal field names and quirks that mean nothing to it.
+
+**Too thick (a hidden service):**
+
+* Business rules **duplicated** from the backend, which then drift apart.
+* A **new system to operate**: its own database, scaling, on-call and security review.
+* Unclear ownership: is it the AI team's service or the domain team's?
+* A "god server" that bundles unrelated domains, so a change in one risks the others.
+
+#### Practical guidelines
+
+* **Aim for one MCP server per domain**, owned by the team that owns the domain, so accountability matches the system underneath.
+* **Start from the tasks** people actually ask the model to perform, then design a small set of tools for them. Do not start from the endpoint list.
+* **Keep a thin pass-through only where the backend call is already task-shaped,** such as "get one record by id".
+* **Move heavy lifting to where it belongs.** A bulk import may need chunking inside the adapter, because the backend accepts limited batch sizes. That is acceptable adapter logic, because it adapts to an interface limit. A pricing rule is not.
+* **Make the adapter deterministic.** Its job is to execute structured requests predictably. An adapter that internally calls a model makes behaviour harder to test and secure, so avoid it unless there is a clear reason (see the discussion of deprecated sampling in Chapter 2.6).
+* **Test it like an interface:** given this input, expect this output, this error and this log line.
+
+> **Pause and check yourself.**
+>
+> 1. What does the Adapter pattern do, in one sentence? *(It sits between two components whose interfaces do not match, so neither has to change.)*
+> 2. In the simulation, which three benefits did the task-shaped tool give? *(Far less data on the model's desk, fewer round trips, and exact arithmetic done by code. Also clearer error messages.)*
+> 3. Why must authorisation also be enforced in the backend, not only in the MCP adapter? *(The adapter can be bypassed or compromised, so the backend must still check every request.)*
+> 4. Give one thing that belongs in the adapter and one that does not. *(For example: shaping output belongs in it. Business pricing rules do not.)*
+> 5. What are the two extremes to avoid? *(A pure pass-through with one tool per endpoint, and a thick server that becomes a hidden service with its own rules and state.)*
 
 ---
 
