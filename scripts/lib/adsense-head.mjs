@@ -12,7 +12,11 @@ export function adsenseHead(siteConfig = {}) {
 
 	if (!/^ca-pub-\d+$/i.test(client)) return [];
 
-	return [
+	const head = [
+		{
+			tag: 'meta',
+			attrs: { name: 'google-adsense-account', content: client },
+		},
 		{
 			tag: 'script',
 			attrs: {
@@ -22,4 +26,18 @@ export function adsenseHead(siteConfig = {}) {
 			},
 		},
 	];
+
+	const siteVerification = (
+		process.env.PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ||
+		siteConfig.adsense?.siteVerification?.trim() ||
+		''
+	);
+	if (siteVerification) {
+		head.push({
+			tag: 'meta',
+			attrs: { name: 'google-site-verification', content: siteVerification },
+		});
+	}
+
+	return head;
 }

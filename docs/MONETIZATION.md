@@ -39,8 +39,24 @@ Prefer the env var so the ID is not committed. If both are set, `PUBLIC_ADSENSE_
 
 ## 3. Verify
 
-1. Open the live site → **View page source** → search for `adsbygoogle`.
-2. In AdSense, check that the site status is active (can take hours after first deploy with the tag).
+1. In AdSense → **Sites**, the URL must match the live host **exactly** (including subdomain), e.g.  
+   `https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev`  
+   Not the bare `*.workers.dev` account subdomain and not `http://`.
+2. Open the live homepage → **View page source** → confirm `adsbygoogle.js?client=ca-pub-…` and optional  
+   `<meta name="google-adsense-account" content="ca-pub-…">`.
+3. Confirm **[ads.txt](https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev/ads.txt)** returns  
+   `google.com, pub-…, DIRECT, f08c47fec0942fa0` (file: `public/ads.txt`).
+4. Click **Verify** in AdSense again after a fresh deploy; crawlers can take **up to 24–48 hours**.
+
+### “Couldn't verify your site”
+
+| Check | What to do |
+| --- | --- |
+| Wrong URL in AdSense | Remove the site, re-add the **full** Workers URL above, then verify. |
+| Snippet method keeps failing | In AdSense, choose **Another method** → **Meta tag**, copy the `content="…"` value, set env `PUBLIC_GOOGLE_SITE_VERIFICATION` (or `site.config.json` → `adsense.siteVerification`), redeploy, verify with meta method. |
+| HTML file method | Download the file from AdSense, commit it under `public/` (e.g. `public/google….html`), redeploy. |
+| `workers.dev` | Google often struggles with free `*.workers.dev` hosts. For approval, use a **custom domain** on Cloudflare (same Worker) and register that URL in AdSense. |
+| Stale deploy | Trigger **Create deployment** in Workers Builds after any config change. |
 
 ## 4. Local preview
 
