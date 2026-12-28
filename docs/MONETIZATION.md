@@ -50,12 +50,30 @@ Prefer the env var so the ID is not committed. If both are set, `PUBLIC_ADSENSE_
 
 ### “Couldn't verify your site”
 
+**Server side (this repo) is usually fine once deployed.** Confirm:
+
+- [https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev/ads.txt](https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev/ads.txt) → `200` and one `google.com, pub-…` line  
+- View source on `/` → `adsbygoogle.js?client=ca-pub-…` and `google-adsense-account`
+
+Then fix **AdSense UI** (most common miss):
+
+1. **Sites** → open the site → URL must be **exactly**  
+   `https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev`  
+   (not `shivbhakta-dnyaneshwar1.workers.dev`, not missing `ai-engineering-book`, not `http://`).
+2. If the URL is wrong: **remove** the site → **+ New site** → paste the URL above → **Save**.
+3. On **Verify**, try methods in this order:
+   - **Ads.txt snippet** (paste the line AdSense gives into `public/ads.txt` if it differs from what’s already live).
+   - **AdSense code snippet** (same script already in every page `<head>`).
+   - **Meta tag** → set `PUBLIC_GOOGLE_SITE_VERIFICATION` or `adsense.siteVerification`, redeploy, verify with meta.
+4. After **Verify** succeeds, click **Request review** (verification ≠ approval).
+5. Wait **a few hours** after each deploy before clicking Verify again.
+
 | Check | What to do |
 | --- | --- |
 | Wrong URL in AdSense | Remove the site, re-add the **full** Workers URL above, then verify. |
-| Snippet method keeps failing | In AdSense, choose **Another method** → **Meta tag**, copy the `content="…"` value, set env `PUBLIC_GOOGLE_SITE_VERIFICATION` (or `site.config.json` → `adsense.siteVerification`), redeploy, verify with meta method. |
+| Snippet method keeps failing | Use **Ads.txt** or **Meta tag** method (see step 3). |
 | HTML file method | Download the file from AdSense, commit it under `public/` (e.g. `public/google….html`), redeploy. |
-| `workers.dev` | Google often struggles with free `*.workers.dev` hosts. For approval, use a **custom domain** on Cloudflare (same Worker) and register that URL in AdSense. |
+| `workers.dev` still fails after correct URL + methods | Attach a **custom domain** to the same Worker, set `PUBLIC_SITE_URL` / `site.config.json` `siteUrl`, redeploy, register **that** URL in AdSense. |
 | Stale deploy | Trigger **Create deployment** in Workers Builds after any config change. |
 
 ## 4. Local preview

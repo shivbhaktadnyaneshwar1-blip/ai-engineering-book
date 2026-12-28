@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+
+User-agent: Mediapartners-Google
+Allow: /
+
+User-agent: Google-Display-Ads-Bot
+Allow: /
+
+User-agent: AdsBot-Google
+Allow: /
+
+Sitemap: https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev/sitemap-index.xml
