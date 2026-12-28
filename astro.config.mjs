@@ -11,6 +11,13 @@ const githubPagesBase = `/${repoSlug}/`;
 /** Set only on GitHub Actions. Hostinger/custom domain: leave unset (base `/`). */
 const isGithubPages = process.env.ASTRO_BASE_PATH === 'github-pages';
 
+/** Canonical / sitemap / og:url — override with PUBLIC_SITE_URL (no trailing slash). */
+const siteOrigin = (
+	process.env.PUBLIC_SITE_URL ||
+	site.siteUrl ||
+	`https://${owner}.github.io${isGithubPages ? githubPagesBase.slice(0, -1) : ''}`
+).replace(/\/$/, '');
+
 const bookPartSidebarItems = discoverBookParts().map((part) => ({
 	label: part.title,
 	slug: part.slug,
@@ -18,7 +25,7 @@ const bookPartSidebarItems = discoverBookParts().map((part) => ({
 
 // https://astro.build/config
 export default defineConfig({
-	site: `https://${owner}.github.io`,
+	site: siteOrigin,
 	base: isGithubPages ? githubPagesBase : '/',
 	integrations: [
 		starlight({
