@@ -27,6 +27,10 @@ npm run dev    # preview
 npm run build  # production
 ```
 
+## Monetization (optional)
+
+- **Google AdSense Auto Ads:** `docs/MONETIZATION.md` — set `PUBLIC_ADSENSE_CLIENT` on Cloudflare (or `adsense.clientId` in `site.config.json`), then redeploy.
+
 ## Deploy
 
 - **GitHub Pages:** `README.md`, `PUSH.md`, `scripts/github-pages-deploy.yml`

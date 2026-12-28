@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import site from './site.config.json';
 import { discoverBookParts } from './scripts/lib/book-parts.mjs';
+import { adsenseHead } from './scripts/lib/adsense-head.mjs';
 
 const { owner, repo } = site.github;
 const repoSlug = repo;
@@ -23,6 +24,7 @@ export default defineConfig({
 		starlight({
 			title: site.title,
 			description: site.description,
+			head: [...adsenseHead(site)],
 			lastUpdated: false,
 			social: [
 				{
