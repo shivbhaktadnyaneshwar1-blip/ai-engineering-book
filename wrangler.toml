@@ -7,4 +7,6 @@ compatibility_date = "2025-12-01"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+# Required so worker/index.js runs before serving dist/ (otherwise workers.dev never redirects).
+run_worker_first = true
 not_found_handling = "404-page"

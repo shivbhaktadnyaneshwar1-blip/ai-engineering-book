@@ -29,7 +29,8 @@ Do **not** set `ASTRO_BASE_PATH` on a custom `workers.dev` / your domain (site u
 
 1. **Workers & Pages** → `ai-engineering-book` → **Custom domains** → add `learnaiwithdanny.in` (and `www` if you use it).
 2. DNS for the zone must be on Cloudflare.
-3. `worker/index.js` **301-redirects** any `*.workers.dev` request to `https://learnaiwithdanny.in` (path + query preserved); canonical URLs come from `site.config.json` `siteUrl` / `PUBLIC_SITE_URL`.
+3. `worker/index.js` **301-redirects** any `*.workers.dev` request to `https://learnaiwithdanny.in` (path + query preserved). **`run_worker_first = true`** in `wrangler.toml` is required — otherwise Cloudflare serves `dist/` without running the Worker.
+4. Canonical URLs come from `site.config.json` `siteUrl` / `PUBLIC_SITE_URL`.
 4. Set **Production** env `PUBLIC_SITE_URL` = `https://learnaiwithdanny.in` on Workers Builds.
 
 ## Classic Cloudflare Pages (alternative)
