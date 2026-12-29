@@ -2,9 +2,32 @@
 
 Set-and-forget ads for human readers — no manual ad slots. The site injects AdSense **only when** a publisher ID is configured.
 
+## workers.dev vs AdSense (important)
+
+Cloudflare Workers URLs look like:
+
+`https://{worker-name}.{account}.workers.dev`
+
+That is **two** labels before `workers.dev` (e.g. `ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev`). AdSense only treats **one** label on the [Public Suffix List](https://publicsuffix.org/) as a separate “site” (e.g. `something.workers.dev` or `something.pages.dev`). So:
+
+| URL | AdSense “New site” | Book + ads live here? |
+| --- | --- | --- |
+| `https://shivbhakta-dnyaneshwar1.workers.dev` | Often **accepted** | **No** (not this project’s Worker URL) |
+| `https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev` | Usually **rejected** / invalid subdomain | **Yes** (current Workers deploy) |
+
+You cannot fix that mismatch with more tags in `<head>` — you need a URL AdSense accepts **and** that serves this book.
+
+**Practical options (pick one):**
+
+1. **Custom domain** (best) — attach a domain you own to the same Worker or Pages project; add `https://yourdomain.com` in AdSense; set `PUBLIC_SITE_URL` / `site.config.json` `siteUrl`.
+2. **Cloudflare Pages** — new **Pages** project from this repo → `https://ai-engineering-book.pages.dev` (one label; commonly addable). See `docs/CLOUDFLARE_PAGES.md` (classic Pages, deploy command empty).
+3. **GitHub Pages** — `https://shivbhaktadnyaneshwar1-blip.github.io/ai-engineering-book/` with `ASTRO_BASE_PATH=github-pages` in CI; add that full URL in AdSense.
+
+Keep **only one** canonical URL in `siteUrl` and in AdSense.
+
 ## 1. Get approved in AdSense
 
-1. [Google AdSense](https://www.google.com/adsense/) → add your live site URL (e.g. `https://ai-engineering-book.*.workers.dev` or your custom domain).
+1. [Google AdSense](https://www.google.com/adsense/) → add your **canonical** live URL (see **workers.dev vs AdSense** below — not every Cloudflare URL is addable).
 2. Wait for site approval.
 3. In AdSense → **Ads** → **Overview** → turn on **Auto ads** for this site.
 4. Copy your **client ID** (`ca-pub-XXXXXXXXXXXXXXXX`).

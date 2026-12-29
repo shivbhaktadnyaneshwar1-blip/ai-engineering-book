@@ -27,12 +27,12 @@ if (body.startsWith('---\n')) {
 	if (end !== -1) body = body.slice(end + 5);
 }
 
-body = body.replace(/^# Part \d+ —[^\n]*\n\n/, '');
+body = body.replace(/^# Part \d+[ —:][^\n]*\n+(-{3,}\n+)?/, '');
 body = body.replace(/<!-- -->/g, '');
 body = body.replace(/\n\*Co-authored with AI from Glean[^\n]*\s*$/m, '').trimEnd() + '\n';
 
-const titleMatch = readFileSync(sourcePath, 'utf8').match(/^# (Part \d+ —[^\n]+)/m);
-const title = titleMatch?.[1] ?? `Part ${partNum}`;
+const titleLine = readFileSync(sourcePath, 'utf8').match(/^# (Part \d+[ —:][^\n]+)/m)?.[1];
+const title = titleLine?.replace(/^Part (\d+):\s*/, 'Part $1 — ') ?? `Part ${partNum}`;
 
 const frontmatter = `---
 title: ${title}
