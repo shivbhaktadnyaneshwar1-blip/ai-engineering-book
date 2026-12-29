@@ -1,0 +1,18 @@
+---
+import site from '../../site.config.json';
+
+const linkedin = site.author?.linkedin;
+const name = site.author?.name;
+---
+
+{
+	linkedin && (
+		<p>
+			<strong>Connect.</strong>{' '}
+			{name ? `${name} — ` : ''}
+			<a href={linkedin} target="_blank" rel="me noopener noreferrer">
+				LinkedIn
+			</a>
+		</p>
+	)
+}

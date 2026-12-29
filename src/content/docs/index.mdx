@@ -9,10 +9,20 @@ hero:
       link: '#parts'
       icon: open-book
       variant: primary
+    - text: Connect on LinkedIn
+      link: https://www.linkedin.com/in/dnyaneshwar-shivbhakta-30284775/
+      icon: external
+      attrs:
+        target: _blank
+        rel: me noopener noreferrer
+      variant: minimal
 ---
 
 import BookPartCards from '../../components/BookPartCards.astro';
+import AuthorConnect from '../../components/AuthorConnect.astro';
 
 For engineers shipping LLM features in real products—search over your data, tools that call your systems, and agents that plan and act—this book builds the ideas in order. Each part uses small examples and short self-checks so you know the foundation is solid before the next chapter.
+
+<AuthorConnect />
 
 <BookPartCards />

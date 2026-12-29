@@ -5,7 +5,11 @@
     "owner": "shivbhaktadnyaneshwar1-blip",
     "repo": "ai-engineering-book"
   },
-  "siteUrl": "https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev",
+  "author": {
+    "name": "Dnyaneshwar Shivbhakta",
+    "linkedin": "https://www.linkedin.com/in/dnyaneshwar-shivbhakta-30284775/"
+  },
+  "siteUrl": "https://learnaiwithdanny.in",
   "adsense": {
     "clientId": "ca-pub-9955377814266101"
   }

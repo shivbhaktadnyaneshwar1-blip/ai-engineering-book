@@ -10,4 +10,4 @@ Allow: /
 User-agent: AdsBot-Google
 Allow: /
 
-Sitemap: https://ai-engineering-book.shivbhakta-dnyaneshwar1.workers.dev/sitemap-index.xml
+Sitemap: https://learnaiwithdanny.in/sitemap-index.xml

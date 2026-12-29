@@ -23,6 +23,18 @@ const bookPartSidebarItems = discoverBookParts().map((part) => ({
 	slug: part.slug,
 }));
 
+/** Public site links only — no repo link in the header (deploy still uses Git on Cloudflare). */
+/** @type {import('@astrojs/starlight/types').StarlightConfig['social']} */
+const social = site.author?.linkedin
+	? [
+			{
+				icon: 'linkedin',
+				label: 'LinkedIn',
+				href: site.author.linkedin,
+			},
+		]
+	: [];
+
 // https://astro.build/config
 export default defineConfig({
 	site: siteOrigin,
@@ -33,13 +45,7 @@ export default defineConfig({
 			description: site.description,
 			head: [...adsenseHead(site)],
 			lastUpdated: false,
-			social: [
-				{
-					icon: 'github',
-					label: 'GitHub',
-					href: `https://github.com/${owner}/${repo}`,
-				},
-			],
+			social,
 			customCss: ['./src/styles/custom.css'],
 			sidebar: [
 				{ label: 'Start here', slug: 'index' },
