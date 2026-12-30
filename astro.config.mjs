@@ -4,6 +4,7 @@ import starlight from '@astrojs/starlight';
 import site from './site.config.json';
 import { discoverBookParts } from './scripts/lib/book-parts.mjs';
 import { adsenseHead } from './scripts/lib/adsense-head.mjs';
+import { authHead } from './scripts/lib/auth-head.mjs';
 
 const { owner, repo } = site.github;
 const repoSlug = repo;
@@ -43,7 +44,7 @@ export default defineConfig({
 		starlight({
 			title: site.title,
 			description: site.description,
-			head: [...adsenseHead(site)],
+			head: [...adsenseHead(site), ...authHead()],
 			lastUpdated: false,
 			social,
 			customCss: ['./src/styles/custom.css'],

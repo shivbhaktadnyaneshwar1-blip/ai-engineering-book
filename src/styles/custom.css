@@ -1,3 +1,49 @@
 :root {
 	--sl-content-width: 48rem;
 }
+
+.aae-auth-bar {
+	position: fixed;
+	right: 0.75rem;
+	bottom: 0.75rem;
+	z-index: 40;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	max-width: min(22rem, calc(100vw - 1.5rem));
+	padding: 0.5rem 0.75rem;
+	font-size: 0.8125rem;
+	line-height: 1.35;
+	color: var(--sl-color-gray-1);
+	background: var(--sl-color-gray-6);
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.5rem;
+	box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+}
+
+.aae-auth-status {
+	flex: 1 1 8rem;
+}
+
+.aae-auth-btn,
+.aae-auth-link {
+	white-space: nowrap;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.aae-auth-btn {
+	padding: 0.35rem 0.65rem;
+	color: var(--sl-color-black);
+	background: var(--sl-color-accent);
+	border-radius: 0.35rem;
+}
+
+.aae-auth-btn:hover {
+	filter: brightness(1.05);
+}
+
+.aae-auth-link {
+	color: var(--sl-color-accent-high);
+}
