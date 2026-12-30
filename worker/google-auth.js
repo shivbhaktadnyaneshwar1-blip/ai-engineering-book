@@ -97,7 +97,7 @@ function clearCookie(name) {
 	return cookie(name, '', { maxAge: 0 });
 }
 
-function authConfig(env, requestUrl) {
+export function authConfig(env, requestUrl) {
 	const clientId = env.GOOGLE_CLIENT_ID?.trim();
 	const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
 	const sessionSecret = env.SESSION_SECRET?.trim();
@@ -174,7 +174,7 @@ async function createSession(user, config) {
 	return token;
 }
 
-async function readSession(request, config) {
+export async function readSession(request, config) {
 	const cookies = parseCookies(request.headers.get('Cookie'));
 	const token = cookies[SESSION_COOKIE];
 	if (!token) return null;
@@ -186,6 +186,14 @@ async function readSession(request, config) {
 		name: payload.name,
 		picture: payload.picture,
 	};
+}
+
+/** Default on when OAuth secrets exist; set AUTH_GATE=0 to disable redirect-to-login. */
+export function isAuthGateEnabled(env, config) {
+	if (!config) return false;
+	const flag = env.AUTH_GATE?.trim().toLowerCase();
+	if (flag === '0' || flag === 'false' || flag === 'off' || flag === 'no') return false;
+	return true;
 }
 
 /**

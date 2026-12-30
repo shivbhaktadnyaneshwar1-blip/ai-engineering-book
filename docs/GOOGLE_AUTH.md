@@ -1,6 +1,6 @@
 # Google sign-in (Cloudflare Worker, no database)
 
-Optional **Sign in with Google** for `learnaiwithdanny.in`. The book stays **fully public** — no login wall — so **Google AdSense** and crawlers behave the same as before.
+**Sign in with Google** on `learnaiwithdanny.in`. When OAuth secrets are set, **humans** hitting a book HTML page are **redirected to Google login** automatically (no corner button required). **Crawlers** (Googlebot, AdsBot-Google, Mediapartners-Google, Bingbot, `CF-Verified-Bot`, …) still receive public HTML for **AdSense / SEO**. Set `AUTH_GATE=0` on the Worker to turn the redirect off and keep the site fully public.
 
 | Piece | Role |
 | --- | --- |
@@ -32,7 +32,8 @@ Do not add `workers.dev` as a redirect URI — the Worker redirects `*.workers.d
 | `GOOGLE_CLIENT_SECRET` | Secret | From Google |
 | `SESSION_SECRET` | Secret | Random string, 32+ chars (`openssl rand -base64 32`) |
 | `AUTH_ALLOWED_EMAILS` | Secret or plain | Optional — comma-separated allowlist, e.g. `you@gmail.com,friend@gmail.com`. Leave unset to allow any verified Google account. |
-| `PUBLIC_AUTH_UI` | Plain | Optional — `1` forces UI on; `0` forces off. If unset, `site.config.json` → `"auth": { "ui": true }` turns the sign-in bar on at build time. |
+| `AUTH_GATE` | Plain | Optional — default **on** when OAuth is configured. Set `0` to disable login redirect (public site). |
+| `PUBLIC_AUTH_UI` | Plain | Optional — signed-in chip in the corner. Login works without it (gate redirects straight to Google). |
 
 Redeploy after any change (`git push` or **Create deployment**).
 
@@ -50,12 +51,12 @@ Redeploy after any change (`git push` or **Create deployment**).
 
 Without `PUBLIC_AUTH_UI`, no sign-in bar appears locally (default).
 
-## 4. AdSense
+## 4. AdSense + login gate
 
-- **Do:** keep all book pages readable without cookies.
-- **Do:** keep `adsbygoogle.js` in `<head>` for everyone (existing `PUBLIC_ADSENSE_CLIENT` / `site.config.json`).
-- **Don’t:** put chapters behind `401` or Cloudflare Access on the whole site.
-- Optional sign-in in a corner is fine; a **paywall on content** is not.
+- **Crawlers** listed in `worker/bot.js` (and `CF-Verified-Bot`) get HTML **without** signing in.
+- **Logged-in humans** get HTML with the session cookie.
+- **Do** keep `ads.txt`, `robots.txt`, sitemaps, and static assets (`/_astro/`, `/pagefind/`) public.
+- **Risk:** gating humans while showing crawlers the full book can conflict with some Google policies if misused; use an allowlist (`AUTH_ALLOWED_EMAILS`) if the book is meant to stay semi-public.
 
 ## 5. Login audit logs (who signed in)
 
