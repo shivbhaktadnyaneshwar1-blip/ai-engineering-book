@@ -2,6 +2,18 @@ const SESSION_COOKIE = 'aae_session';
 const STATE_COOKIE = 'aae_oauth_state';
 const SESSION_DAYS = 14;
 
+/** Structured lines for Cloudflare Workers → Logs / Logpush (filter on `auth`). */
+function logAuth(event, fields = {}) {
+	console.log(
+		JSON.stringify({
+			auth: true,
+			event,
+			ts: new Date().toISOString(),
+			...fields,
+		}),
+	);
+}
+
 function textEncoder() {
 	return new TextEncoder();
 }
@@ -231,11 +243,13 @@ export async function handleGoogleAuth(request, env) {
 		headers.append('Set-Cookie', clearCookie(STATE_COOKIE));
 
 		if (oauthError) {
+			logAuth('login_oauth_error', { error: oauthError });
 			headers.set('Location', `${config.origin}/?auth_error=${encodeURIComponent(oauthError)}`);
 			return new Response(null, { status: 302, headers });
 		}
 
 		if (!code || !state || !expectedState || state !== expectedState) {
+			logAuth('login_invalid_state', {});
 			headers.set('Location', `${config.origin}/?auth_error=invalid_state`);
 			return new Response(null, { status: 302, headers });
 		}
@@ -244,13 +258,24 @@ export async function handleGoogleAuth(request, env) {
 			const tokenRes = await exchangeCode(code, config);
 			const user = await fetchGoogleUser(tokenRes.access_token);
 			if (!user?.email || user.email_verified === false) {
+				logAuth('login_denied', {
+					reason: 'email_not_verified',
+					email: user?.email ?? null,
+				});
 				headers.set('Location', `${config.origin}/?auth_error=email_not_verified`);
 				return new Response(null, { status: 302, headers });
 			}
 			if (!isEmailAllowed(user.email, config.allowlist)) {
+				logAuth('login_denied', { reason: 'not_allowed', email: user.email });
 				headers.set('Location', `${config.origin}/?auth_error=not_allowed`);
 				return new Response(null, { status: 302, headers });
 			}
+
+			logAuth('login_success', {
+				email: user.email,
+				sub: user.sub,
+				name: user.name ?? null,
+			});
 
 			const session = await createSession(user, config);
 			headers.append('Set-Cookie', cookie(SESSION_COOKIE, session, { maxAge: SESSION_DAYS * 86400 }));
@@ -260,13 +285,21 @@ export async function handleGoogleAuth(request, env) {
 			const dest = sanitizeReturnTo(savedReturn, config.origin) || `${config.origin}/`;
 			headers.set('Location', dest);
 			return new Response(null, { status: 302, headers });
-		} catch {
+		} catch (err) {
+			logAuth('login_failed', {
+				message: err instanceof Error ? err.message.slice(0, 200) : 'unknown',
+			});
 			headers.set('Location', `${config.origin}/?auth_error=sign_in_failed`);
 			return new Response(null, { status: 302, headers });
 		}
 	}
 
 	if (url.pathname === '/auth/logout') {
+		const sessionUser = await readSession(request, config);
+		if (sessionUser?.email) {
+			logAuth('logout', { email: sessionUser.email, sub: sessionUser.sub });
+		}
+
 		const headers = new Headers();
 		headers.append('Set-Cookie', clearCookie(SESSION_COOKIE));
 		headers.append('Set-Cookie', clearCookie('aae_return_to'));

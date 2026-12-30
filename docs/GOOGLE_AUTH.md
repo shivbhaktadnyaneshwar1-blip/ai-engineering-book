@@ -52,9 +52,28 @@ Without `PUBLIC_AUTH_UI`, no sign-in bar appears locally (default).
 - **Don’t:** put chapters behind `401` or Cloudflare Access on the whole site.
 - Optional sign-in in a corner is fine; a **paywall on content** is not.
 
-## 5. Verify after deploy
+## 5. Login audit logs (who signed in)
+
+Each sign-in writes one **JSON line** to the Worker log (no database):
+
+```json
+{"auth":true,"event":"login_success","ts":"2026-12-30T12:00:00.000Z","email":"reader@gmail.com","sub":"…","name":"…"}
+```
+
+Other events: `login_denied` (with `email` + `reason`), `login_failed`, `logout`, `login_invalid_state`, `login_oauth_error`.
+
+**Where to view**
+
+1. **Cloudflare dashboard** → **Workers & Pages** → `ai-engineering-book` → **Logs** (live tail while someone signs in).
+2. **Observability** → Workers → filter by worker name; search log text for `"event":"login_success"` or `"auth":true`.
+3. Long-term retention: enable **Logpush** (R2, S3, etc.) on the account if you want a searchable archive.
+
+`/auth/session` is not logged on every page load (too noisy). Only login callback, denied attempts, and logout.
+
+## 6. Verify after deploy
 
 1. Open `https://learnaiwithdanny.in/` → bottom-right **Sign in with Google**.
 2. Complete Google sign-in → returns to same page; bar shows your name.
 3. `curl -s https://learnaiwithdanny.in/auth/session` → `401` when logged out.
 4. View source on a chapter → still has AdSense script when configured.
+5. After a test login, open **Logs** and confirm a `login_success` line with your email.
