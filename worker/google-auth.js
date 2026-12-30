@@ -87,7 +87,7 @@ function parseCookies(cookieHeader) {
 
 function cookie(name, value, { maxAge, httpOnly = true, secure = true, path = '/', sameSite = 'Lax' } = {}) {
 	const bits = [`${name}=${encodeURIComponent(value)}`, `Path=${path}`, `SameSite=${sameSite}`];
-	if httpOnly) bits.push('HttpOnly');
+	if (httpOnly) bits.push('HttpOnly');
 	if (secure) bits.push('Secure');
 	if (maxAge !== undefined) bits.push(`Max-Age=${maxAge}`);
 	return bits.join('; ');
