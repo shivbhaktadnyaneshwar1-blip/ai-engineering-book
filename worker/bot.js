@@ -1,5 +1,9 @@
-/** Substrings in User-Agent for crawlers we allow without Google sign-in (SEO / AdSense). */
+/**
+ * User-Agent substrings that skip the human login gate (HTML served without Google OAuth).
+ * Includes Google AdSense / Search crawlers and common AI/search bots (UA may be spoofed).
+ */
 const BOT_MARKERS = [
+	// Google Search + AdSense (required for ads / indexing)
 	'googlebot',
 	'google-inspectiontool',
 	'google-extended',
@@ -8,6 +12,7 @@ const BOT_MARKERS = [
 	'mediapartners-google',
 	'google-display-ads-bot',
 	'storebot-google',
+	// Other search / preview
 	'bingbot',
 	'slurp',
 	'duckduckbot',
@@ -15,8 +20,25 @@ const BOT_MARKERS = [
 	'yandexbot',
 	'applebot',
 	'facebookexternalhit',
+	'facebookbot',
 	'twitterbot',
 	'linkedinbot',
+	// AI / LLM crawlers (optional indexing; same bypass as SEO bots)
+	'gptbot',
+	'chatgpt-user',
+	'oai-searchbot',
+	'claudebot',
+	'claude-web',
+	'anthropic-ai',
+	'bytespider',
+	'ccbot',
+	'cohere-ai',
+	'perplexitybot',
+	'amazonbot',
+	'meta-externalagent',
+	'diffbot',
+	'youbot',
+	'omgili',
 ];
 
 /**

@@ -79,7 +79,8 @@ Without `PUBLIC_AUTH_UI`, no sign-in bar appears locally (default).
 
 ## 4. AdSense + login gate
 
-- **Crawlers** listed in `worker/bot.js` (and `CF-Verified-Bot`) get HTML **without** signing in.
+- **Crawlers** listed in `worker/bot.js` (Google AdSense bots, `Googlebot`, common AI bots like `GPTBot` / `ClaudeBot`, plus `CF-Verified-Bot`) get book HTML **without** Google sign-in. Humans are redirected to OAuth.
+- **`/auth/login` etc.** are only for humans; bots never need them.
 - **Logged-in humans** get HTML with the session cookie.
 - **Do** keep `ads.txt`, `robots.txt`, sitemaps, and static assets (`/_astro/`, `/pagefind/`) public.
 - **Risk:** gating humans while showing crawlers the full book can conflict with some Google policies if misused; use an allowlist (`AUTH_ALLOWED_EMAILS`) if the book is meant to stay semi-public.
