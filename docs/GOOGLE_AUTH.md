@@ -32,9 +32,14 @@ Do not add `workers.dev` as a redirect URI — the Worker redirects `*.workers.d
 | `GOOGLE_CLIENT_SECRET` | Secret | From Google |
 | `SESSION_SECRET` | Secret | Random string, 32+ chars (`openssl rand -base64 32`) |
 | `AUTH_ALLOWED_EMAILS` | Secret or plain | Optional — comma-separated allowlist, e.g. `you@gmail.com,friend@gmail.com`. Leave unset to allow any verified Google account. |
-| `PUBLIC_AUTH_UI` | Plain | `1` — injects `auth-ui.js` on every page at **build** time |
+| `PUBLIC_AUTH_UI` | Plain | Optional — `1` forces UI on; `0` forces off. If unset, `site.config.json` → `"auth": { "ui": true }` turns the sign-in bar on at build time. |
 
-Redeploy after changing build vars (`git push` or **Create deployment**).
+Redeploy after any change (`git push` or **Create deployment**).
+
+**Two layers (common miss):**
+
+1. **Sign-in button on pages** — decided at **`npm run build`** (`auth.ui` / `PUBLIC_AUTH_UI`). Without this, OAuth code can be live on the Worker but readers see no button.
+2. **Google redirect actually works** — **`GOOGLE_CLIENT_ID`**, **`GOOGLE_CLIENT_SECRET`**, **`SESSION_SECRET`** on the Worker at **runtime**. Without these, `/auth/login` returns “not configured”.
 
 ## 3. Local behaviour
 

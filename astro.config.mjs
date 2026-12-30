@@ -44,7 +44,7 @@ export default defineConfig({
 		starlight({
 			title: site.title,
 			description: site.description,
-			head: [...adsenseHead(site), ...authHead()],
+			head: [...adsenseHead(site), ...authHead(site)],
 			lastUpdated: false,
 			social,
 			customCss: ['./src/styles/custom.css'],
