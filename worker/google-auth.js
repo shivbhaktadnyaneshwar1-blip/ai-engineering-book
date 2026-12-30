@@ -109,6 +109,14 @@ function clearCookie(name) {
 	return cookie(name, '', { maxAge: 0 });
 }
 
+function authEnvStatus(env) {
+	return {
+		hasClientId: Boolean(env.GOOGLE_CLIENT_ID?.trim()),
+		hasClientSecret: Boolean(env.GOOGLE_CLIENT_SECRET?.trim()),
+		hasSessionSecret: Boolean(env.SESSION_SECRET?.trim()),
+	};
+}
+
 export function authConfig(env, requestUrl) {
 	const clientId = env.GOOGLE_CLIENT_ID?.trim();
 	const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
@@ -217,6 +225,17 @@ export async function handleGoogleAuth(request, env) {
 
 	const config = authConfig(env, url);
 	if (!config) {
+		if (url.pathname === '/auth/debug') {
+			const status = authEnvStatus(env);
+			const origin = canonicalOrigin(env);
+			return json({
+				configured: false,
+				...status,
+				redirectUri: `${origin}/auth/callback`,
+				hint:
+					'Add missing names as Worker **Secrets** (Production), not Build-only vars. Redeploy after save.',
+			});
+		}
 		if (url.pathname === '/auth/session') {
 			return json({ authenticated: false, configured: false }, { status: 503 });
 		}

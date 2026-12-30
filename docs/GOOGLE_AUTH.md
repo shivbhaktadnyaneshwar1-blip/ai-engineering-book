@@ -38,7 +38,11 @@ Do not add `workers.dev` as a redirect URI — the Worker redirects `*.workers.d
 
 ## 2. Cloudflare Workers Builds env vars
 
-**Workers & Pages** → `ai-engineering-book` → **Settings** → **Variables** (Production):
+**Workers & Pages** → `ai-engineering-book` → **Settings** → **Variables and Secrets** → **Production**:
+
+> **“Google sign-in is not configured”** means the **running Worker** does not see one of the three secrets below.  
+> Diagnose: `https://learnaiwithdanny.in/auth/debug` → `hasClientId` / `hasClientSecret` / `hasSessionSecret` must all be `true`.  
+> Common mistake: variables added only under **Build** (for `npm run build`), not **Runtime / Worker** secrets.
 
 | Name | Type | Value |
 | --- | --- | --- |
