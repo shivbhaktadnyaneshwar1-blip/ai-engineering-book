@@ -1,6 +1,18 @@
 const SESSION_COOKIE = 'aae_session';
 const STATE_COOKIE = 'aae_oauth_state';
 const SESSION_DAYS = 14;
+const DEFAULT_CANONICAL_ORIGIN = 'https://learnaiwithdanny.in';
+
+/** OAuth redirect must match Google Console exactly — do not derive from www vs apex. */
+function canonicalOrigin(env) {
+	let o =
+		env.OAUTH_CANONICAL_ORIGIN?.trim() ||
+		env.PUBLIC_SITE_URL?.trim() ||
+		DEFAULT_CANONICAL_ORIGIN;
+	o = o.replace(/\/$/, '');
+	if (!/^https?:\/\//i.test(o)) o = `https://${o}`;
+	return o;
+}
 
 /** Structured lines for Cloudflare Workers → Logs / Logpush (filter on `auth`). */
 function logAuth(event, fields = {}) {
@@ -103,7 +115,7 @@ export function authConfig(env, requestUrl) {
 	const sessionSecret = env.SESSION_SECRET?.trim();
 	if (!clientId || !clientSecret || !sessionSecret) return null;
 
-	const origin = `${requestUrl.protocol}//${requestUrl.host}`;
+	const origin = canonicalOrigin(env);
 	const redirectUri = `${origin}/auth/callback`;
 	const allowlist = env.AUTH_ALLOWED_EMAILS?.trim()
 		? env.AUTH_ALLOWED_EMAILS.split(',')
@@ -220,7 +232,17 @@ export async function handleGoogleAuth(request, env) {
 
 	const returnTo = sanitizeReturnTo(url.searchParams.get('returnTo'), config.origin);
 
+	if (url.pathname === '/auth/debug') {
+		return json({
+			configured: true,
+			redirectUri: config.redirectUri,
+			origin: config.origin,
+			hint: 'Add redirectUri exactly under Google Cloud → Credentials → OAuth client → Authorized redirect URIs',
+		});
+	}
+
 	if (url.pathname === '/auth/login') {
+		logAuth('login_redirect', { redirect_uri: config.redirectUri });
 		const state = randomState();
 		const params = new URLSearchParams({
 			client_id: config.clientId,

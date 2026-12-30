@@ -16,9 +16,23 @@ Use sign-in later for bookmarks, progress, comments, etc. Do **not** gate book H
 1. [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services** → **Credentials**.
 2. **OAuth consent screen** → External (or Internal if Workspace) → add scopes `openid`, `email`, `profile`.
 3. **Create credentials** → **OAuth client ID** → **Web application**.
-4. **Authorized JavaScript origins:** `https://learnaiwithdanny.in`
-5. **Authorized redirect URIs:** `https://learnaiwithdanny.in/auth/callback`
+4. **Authorized JavaScript origins:** `https://learnaiwithdanny.in` (add `https://www.learnaiwithdanny.in` only if you do not redirect www → apex)
+5. **Authorized redirect URIs** — **exact** string (no trailing slash):
+
+   `https://learnaiwithdanny.in/auth/callback`
+
+   After deploy, confirm: `https://learnaiwithdanny.in/auth/debug` → JSON `redirectUri` must match Google character-for-character.
+
 6. Copy **Client ID** and **Client secret**.
+
+### `Error 400: redirect_uri_mismatch`
+
+Google’s registered URI ≠ what the Worker sends. Fix:
+
+1. Open `https://learnaiwithdanny.in/auth/debug` and copy `redirectUri`.
+2. Google Cloud → **Credentials** → your **Web** OAuth client (not Desktop/iOS).
+3. Under **Authorized redirect URIs**, paste that value. **Save** — wait 1–2 minutes.
+4. Retry incognito. Common mistakes: `http` vs `https`, trailing `/callback/`, `www.` prefix, wrong OAuth client ID in Cloudflare.
 
 Do not add `workers.dev` as a redirect URI — the Worker redirects `*.workers.dev` to the custom domain first.
 

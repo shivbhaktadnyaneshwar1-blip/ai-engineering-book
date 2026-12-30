@@ -27,6 +27,12 @@ export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
 
+		if (url.hostname === `www.${CANONICAL_HOST}`) {
+			url.hostname = CANONICAL_HOST;
+			url.protocol = 'https:';
+			return Response.redirect(url.toString(), 301);
+		}
+
 		if (url.hostname.endsWith('.workers.dev')) {
 			url.hostname = CANONICAL_HOST;
 			url.protocol = 'https:';
