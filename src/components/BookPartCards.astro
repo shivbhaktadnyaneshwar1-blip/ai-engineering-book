@@ -2,7 +2,7 @@
 import { discoverBookParts } from '../../scripts/lib/book-parts.mjs';
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-const parts = [...discoverBookParts()].reverse();
+const parts = discoverBookParts();
 const base = import.meta.env.BASE_URL;
 const link = (slug) =>
 	`${base}${slug}/`.replace(/\/{2,}/g, '/').replace(':/', '://');
