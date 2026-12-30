@@ -9,6 +9,7 @@
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro build",
+    "deploy:worker": "npm run build && node scripts/wrangler-deploy.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "version:snapshot": "node scripts/snapshot-version.mjs"

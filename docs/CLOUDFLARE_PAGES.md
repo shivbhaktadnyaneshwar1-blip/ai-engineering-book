@@ -18,7 +18,7 @@ Your log often shows **`npm run build` succeeded**, then failure on **`npx wrang
 | Field | Value |
 | --- | --- |
 | **Build command** | `npm run build` |
-| **Deploy command** | `npx wrangler deploy` |
+| **Deploy command** | `node scripts/wrangler-deploy.mjs` (uploads OAuth Build secrets to the Worker; plain `npx wrangler deploy` leaves `/auth/debug` false) |
 | **Root directory** | `/` |
 
 Push `wrangler.toml` from this repo, then run a **new** deployment (new commit or **Create deployment**). Do not only **Retry** the old `19:06:08` run.

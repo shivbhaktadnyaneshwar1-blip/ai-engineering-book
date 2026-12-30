@@ -40,9 +40,17 @@ Do not add `workers.dev` as a redirect URI — the Worker redirects `*.workers.d
 
 **Workers & Pages** → `ai-engineering-book` → **Settings** → **Variables and Secrets** → **Production**:
 
-> **“Google sign-in is not configured”** means the **running Worker** does not see one of the three secrets below.  
-> Diagnose: `https://learnaiwithdanny.in/auth/debug` → `hasClientId` / `hasClientSecret` / `hasSessionSecret` must all be `true`.  
-> Common mistake: variables added only under **Build** (for `npm run build`), not **Runtime / Worker** secrets.
+> **“Google sign-in is not configured”** / `/auth/debug` all `false` → the **live Worker** has no OAuth secrets at runtime.  
+>
+> **Two places in Cloudflare (easy to mix up):**
+> - **Settings → Build → Build variables and secrets** — visible during CI only (`process.env` in build/deploy commands). **Not** available to `env.*` on live requests unless you upload them (see below).
+> - **Settings → Variables and secrets** (left menu, **sibling of Build**, not inside it) — runtime `env.*` immediately after deploy + **Retry**.
+>
+> **Easiest if you already use Build variables:** set Workers Builds **Deploy command** to  
+> `node scripts/wrangler-deploy.mjs`  
+> (not plain `npx wrangler deploy`). That uploads `GOOGLE_*` and `SESSION_SECRET` from Build env onto the Worker on every deploy.
+>
+> Diagnose: `https://learnaiwithdanny.in/auth/debug` → all three `has*` must be `true`.
 
 | Name | Type | Value |
 | --- | --- | --- |
