@@ -97,8 +97,8 @@ Other events: `login_denied` (with `email` + `reason`), `login_failed`, `logout`
 
 **Where to view**
 
-1. **Cloudflare dashboard** → **Workers & Pages** → `ai-engineering-book` → **Logs** (live tail while someone signs in).
-2. **Observability** → Workers → filter by worker name; search log text for `"event":"login_success"` or `"auth":true`.
+1. **Observability** → **Workers** → `ai-engineering-book` → search `login_success` or `"auth":true` (requires `observability.logs.enabled` in `wrangler.toml` + redeploy).
+2. **Workers & Pages** → `ai-engineering-book` → **Logs** for live tail while someone signs in.
 3. Long-term retention: enable **Logpush** (R2, S3, etc.) on the account if you want a searchable archive.
 
 `/auth/session` is not logged on every page load (too noisy). Only login callback, denied attempts, and logout.
