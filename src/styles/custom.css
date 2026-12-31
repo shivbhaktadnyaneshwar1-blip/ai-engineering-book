@@ -2,6 +2,36 @@
 	--sl-content-width: 48rem;
 }
 
+.aae-legal-footer {
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.5rem 0.65rem;
+	margin: 0 auto 2rem;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+}
+
+.aae-legal-footer a {
+	color: var(--sl-color-gray-2);
+	text-decoration: none;
+}
+
+.aae-legal-footer a:hover {
+	color: var(--sl-color-accent-high);
+}
+
+.aae-legal-inline {
+	margin-top: 2.5rem;
+	text-align: center;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+}
+
+.aae-legal-inline a {
+	color: var(--sl-color-gray-2);
+}
+
+
 .aae-auth-bar {
 	position: fixed;
 	right: 0.75rem;

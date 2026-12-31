@@ -1,4 +1,7 @@
 (function () {
+	const path = window.location.pathname.replace(/\/$/, '') || '/';
+	if (path === '/privacy' || path === '/about' || path === '/contact') return;
+
 	const barId = 'aae-auth-bar';
 	if (document.getElementById(barId)) return;
 

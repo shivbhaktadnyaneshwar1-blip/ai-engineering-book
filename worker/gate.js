@@ -1,6 +1,24 @@
 const PUBLIC_FILE =
 	/\.(css|js|mjs|map|woff2?|ttf|otf|eot|png|jpe?g|gif|webp|svg|ico|txt|xml|json|webmanifest)$/i;
 
+/** HTML pages that must stay public without Google sign-in (AdSense / policy reviewers). */
+const PUBLIC_HTML_PAGES = new Set(['/privacy', '/about', '/contact']);
+
+/**
+ * @param {string} pathname
+ */
+export function normalizePathname(pathname) {
+	if (!pathname || pathname === '/') return '/';
+	return pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+}
+
+/**
+ * @param {string} pathname
+ */
+export function isPublicPolicyPage(pathname) {
+	return PUBLIC_HTML_PAGES.has(normalizePathname(pathname));
+}
+
 /**
  * @param {string} pathname
  */

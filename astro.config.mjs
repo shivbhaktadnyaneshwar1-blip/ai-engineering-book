@@ -48,8 +48,19 @@ export default defineConfig({
 			lastUpdated: false,
 			social,
 			customCss: ['./src/styles/custom.css'],
+			components: {
+				Footer: './src/components/Footer.astro',
+			},
 			sidebar: [
 				{ label: 'Start here', slug: 'index' },
+				{
+					label: 'Site',
+					items: [
+						{ label: 'About', slug: 'about' },
+						{ label: 'Contact', slug: 'contact' },
+						{ label: 'Privacy', slug: 'privacy' },
+					],
+				},
 				...(bookPartSidebarItems.length
 					? [{ label: 'Book', items: bookPartSidebarItems }]
 					: []),

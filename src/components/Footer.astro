@@ -1,0 +1,17 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+
+const base = import.meta.env.BASE_URL;
+const link = (slug: string) =>
+	`${base}${slug}/`.replace(/\/{2,}/g, '/').replace(':/', '://');
+---
+
+<Default />
+
+<nav class="aae-legal-footer sl-flex" aria-label="Site information">
+	<a href={link('about')}>About</a>
+	<span aria-hidden="true">·</span>
+	<a href={link('contact')}>Contact</a>
+	<span aria-hidden="true">·</span>
+	<a href={link('privacy')}>Privacy</a>
+</nav>

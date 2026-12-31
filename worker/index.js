@@ -1,6 +1,6 @@
 import { handleGoogleAuth, authConfig, readSession, isAuthGateEnabled } from './google-auth.js';
 import { isLikelyBot } from './bot.js';
-import { isHtmlDocumentRequest } from './gate.js';
+import { isHtmlDocumentRequest, isPublicPolicyPage } from './gate.js';
 
 const CANONICAL_HOST = 'learnaiwithdanny.in';
 
@@ -12,6 +12,7 @@ async function redirectToLoginIfNeeded(request, env, url) {
 	const config = authConfig(env, url);
 	if (!isAuthGateEnabled(env, config)) return null;
 	if (!isHtmlDocumentRequest(request, url)) return null;
+	if (isPublicPolicyPage(url.pathname)) return null;
 	if (isLikelyBot(request)) return null;
 
 	const user = await readSession(request, config);
