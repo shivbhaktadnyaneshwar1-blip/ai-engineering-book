@@ -1,6 +1,6 @@
 # Google sign-in (Cloudflare Worker, no database)
 
-**Sign in with Google** on `learnaiwithdanny.in`. When OAuth secrets are set, **humans** hitting a book HTML page are **redirected to Google login** automatically (no corner button required). **Crawlers** (Googlebot, AdsBot-Google, Mediapartners-Google, Bingbot, `CF-Verified-Bot`, …) still receive public HTML for **AdSense / SEO**. Set `AUTH_GATE=0` on the Worker to turn the redirect off and keep the site fully public.
+**Sign in with Google** on `learnaiwithdanny.in` (optional). By default the book is **public**: `AUTH_GATE=0` in `wrangler.toml` and the Worker only redirects humans to login when you set **`AUTH_GATE=1`** in Production. **Crawlers** always get public HTML. Use a login gate only if you accept AdSense / SEO risk.
 
 | Piece | Role |
 | --- | --- |
@@ -58,8 +58,8 @@ Do not add `workers.dev` as a redirect URI — the Worker redirects `*.workers.d
 | `GOOGLE_CLIENT_SECRET` | Secret | From Google |
 | `SESSION_SECRET` | Secret | Random string, 32+ chars (`openssl rand -base64 32`) |
 | `AUTH_ALLOWED_EMAILS` | Secret or plain | Optional — comma-separated allowlist, e.g. `you@gmail.com,friend@gmail.com`. Leave unset to allow any verified Google account. |
-| `AUTH_GATE` | Plain | Optional — default **on** when OAuth is configured. Set `0` to disable login redirect (public site). |
-| `PUBLIC_AUTH_UI` | Plain | Optional — signed-in chip in the corner. Login works without it (gate redirects straight to Google). |
+| `AUTH_GATE` | Plain | Optional — default **off** (`0` in `wrangler.toml`). Set `1` to require Google sign-in for humans on book pages. |
+| `PUBLIC_AUTH_UI` | Plain | Optional — signed-in chip in the corner. `site.config.json` `auth.ui` is **false** by default for AdSense. |
 
 Redeploy after any change (`git push` or **Create deployment**).
 
@@ -79,7 +79,8 @@ Without `PUBLIC_AUTH_UI`, no sign-in bar appears locally (default).
 
 ## 4. AdSense + login gate
 
-- **Crawlers** listed in `worker/bot.js` (Google AdSense bots, `Googlebot`, common AI bots like `GPTBot` / `ClaudeBot`, plus `CF-Verified-Bot`) get book HTML **without** Google sign-in. Humans are redirected to OAuth.
+- **Default:** `AUTH_GATE=0` — humans and crawlers read the book without Google sign-in.
+- If you set **`AUTH_GATE=1`**, crawlers listed in `worker/bot.js` still bypass the gate; humans are redirected to OAuth.
 - **`/privacy/`, `/about/`, and `/contact/`** are always public for humans and crawlers (no sign-in, no auth UI bar). Use these for AdSense policy review and reader contact.
 - **`/auth/login` etc.** are only for humans; bots never need them.
 - **Logged-in humans** get HTML with the session cookie.
@@ -106,8 +107,8 @@ Other events: `login_denied` (with `email` + `reason`), `login_failed`, `logout`
 
 ## 6. Verify after deploy
 
-1. Open `https://learnaiwithdanny.in/` → bottom-right **Sign in with Google**.
-2. Complete Google sign-in → returns to same page; bar shows your name.
+1. Incognito: open `https://learnaiwithdanny.in/` and a chapter — **no** redirect to Google login (with `AUTH_GATE=0`).
+2. Optional OAuth: set `AUTH_GATE=1` and `auth.ui` / `PUBLIC_AUTH_UI` if you want the gate and corner sign-in back.
 3. `curl -s https://learnaiwithdanny.in/auth/session` → `401` when logged out.
-4. View source on a chapter → still has AdSense script when configured.
+4. View source on a chapter → AdSense script when configured.
 5. After a test login, open **Logs** and confirm a `login_success` line with your email.

@@ -15,6 +15,6 @@
     "clientId": "ca-pub-9955377814266101"
   },
   "auth": {
-    "ui": true
+    "ui": false
   }
 }

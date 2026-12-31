@@ -208,12 +208,12 @@ export async function readSession(request, config) {
 	};
 }
 
-/** Default on when OAuth secrets exist; set AUTH_GATE=0 to disable redirect-to-login. */
+/** Default off so the book stays public (AdSense / reviewers). Set AUTH_GATE=1 to require sign-in. */
 export function isAuthGateEnabled(env, config) {
 	if (!config) return false;
 	const flag = env.AUTH_GATE?.trim().toLowerCase();
-	if (flag === '0' || flag === 'false' || flag === 'off' || flag === 'no') return false;
-	return true;
+	if (flag === '1' || flag === 'true' || flag === 'on' || flag === 'yes') return true;
+	return false;
 }
 
 /**

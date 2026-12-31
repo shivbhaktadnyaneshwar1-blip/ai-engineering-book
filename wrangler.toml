@@ -5,6 +5,10 @@ main = "worker/index.js"
 compatibility_date = "2025-12-01"
 keep_vars = true
 
+# Public HTML for humans (AdSense / manual review). Set AUTH_GATE=1 in the dashboard to re-enable login redirect.
+[vars]
+AUTH_GATE = "0"
+
 # Workers Logs + Observability dashboard (auth console.log lines, invocation logs).
 [observability]
 enabled = true
